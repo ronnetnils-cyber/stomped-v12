@@ -1,0 +1,234 @@
+[
+  {
+    "id": "rail_down",
+    "label": "Down Tube Rail",
+    "isBox": false,
+    "rideOn": false,
+    "cannon": false,
+    "isWall": false,
+    "w": 0.14,
+    "len": 16.5,
+    "ctrl": [
+      [
+        0.0,
+        0.92
+      ],
+      [
+        16.5,
+        0.96
+      ]
+    ]
+  },
+  {
+    "id": "rail_flat_down",
+    "label": "Flat-Down Kink",
+    "isBox": false,
+    "rideOn": false,
+    "cannon": false,
+    "isWall": false,
+    "w": 0.16,
+    "len": 17.5,
+    "ctrl": [
+      [
+        0.0,
+        0.88
+      ],
+      [
+        6.2,
+        2.45
+      ],
+      [
+        17.5,
+        0.98
+      ]
+    ]
+  },
+  {
+    "id": "rail_double_kink",
+    "label": "Double-Kink Street",
+    "isBox": false,
+    "rideOn": false,
+    "cannon": false,
+    "isWall": false,
+    "w": 0.16,
+    "len": 18.8,
+    "ctrl": [
+      [
+        0.0,
+        0.92
+      ],
+      [
+        5.8,
+        0.98
+      ],
+      [
+        11.2,
+        2.38
+      ],
+      [
+        18.8,
+        0.98
+      ]
+    ]
+  },
+  {
+    "id": "rail_rainbow",
+    "label": "Pro Rainbow",
+    "isBox": false,
+    "rideOn": false,
+    "cannon": false,
+    "isWall": false,
+    "w": 0.18,
+    "len": 15.5,
+    "ctrl": [
+      [
+        0.0,
+        0.88
+      ],
+      [
+        1.107,
+        1.381
+      ],
+      [
+        2.214,
+        1.856
+      ],
+      [
+        3.321,
+        2.283
+      ],
+      [
+        4.429,
+        2.639
+      ],
+      [
+        5.536,
+        2.907
+      ],
+      [
+        6.643,
+        3.074
+      ],
+      [
+        7.75,
+        3.13
+      ],
+      [
+        8.857,
+        3.074
+      ],
+      [
+        9.964,
+        2.907
+      ],
+      [
+        11.071,
+        2.639
+      ],
+      [
+        12.179,
+        2.283
+      ],
+      [
+        13.286,
+        1.856
+      ],
+      [
+        14.393,
+        1.381
+      ],
+      [
+        15.5,
+        0.88
+      ]
+    ]
+  },
+  {
+    "id": "rail_cannon",
+    "label": "Cannon Launch",
+    "isBox": false,
+    "rideOn": false,
+    "cannon": true,
+    "isWall": false,
+    "w": 0.2,
+    "len": 11.8,
+    "ctrl": [
+      [
+        0.0,
+        0.84
+      ],
+      [
+        11.8,
+        4.95
+      ]
+    ]
+  },
+  {
+    "id": "box_wide",
+    "label": "Wide Pro Funbox",
+    "isBox": true,
+    "rideOn": true,
+    "cannon": false,
+    "isWall": false,
+    "w": 1.08,
+    "len": 14.5,
+    "ctrl": [
+      [
+        0.0,
+        0.44
+      ],
+      [
+        14.5,
+        0.56
+      ]
+    ]
+  },
+  {
+    "id": "rail_donkey",
+    "label": "Donkey Tail A-Frame",
+    "isBox": false,
+    "rideOn": false,
+    "cannon": false,
+    "isWall": false,
+    "w": 0.18,
+    "len": 16.8,
+    "ctrl": [
+      [
+        0.0,
+        0.68
+      ],
+      [
+        5.2,
+        2.15
+      ],
+      [
+        10.4,
+        2.15
+      ],
+      [
+        16.8,
+        0.92
+      ]
+    ]
+  },
+  {
+    "id": "rail_wallride",
+    "label": "Cedar Wallride",
+    "isBox": true,
+    "rideOn": false,
+    "cannon": false,
+    "isWall": true,
+    "w": 1.25,
+    "len": 10.5,
+    "ctrl": [
+      [
+        0.0,
+        1.6
+      ],
+      [
+        10.5,
+        1.7
+      ]
+    ]
+  }
+]

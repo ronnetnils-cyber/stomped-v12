@@ -1,0 +1,21 @@
+# Exclure les fichiers Blender géants, anciennes versions et sauvegardes
+*.blend
+*.blend1
+*.fbx
+*.zip
+*.tmp
+**/blend/
+images habits skieur/
+snowpark/
+v2-3d/
+v7-3d/
+v8-3d/
+v9-3d/
+v10-3d/
+v11-3d/
+v12-3d/assets_v6/rider_v6.glb
+v12-3d/assets_v7/rider_v7.glb
+v12-3d/tests/
+.vs/
+.idea/
+*.user

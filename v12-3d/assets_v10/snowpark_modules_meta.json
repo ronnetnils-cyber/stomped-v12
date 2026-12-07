@@ -1,0 +1,186 @@
+[
+ {
+  "id": "mod_kick_00",
+  "kind": "kick",
+  "width": 4.775,
+  "length": 6.312,
+  "height": 1.318,
+  "tris": 196
+ },
+ {
+  "id": "mod_kick_01",
+  "kind": "kick",
+  "width": 11.051,
+  "length": 11.989,
+  "height": 5.724,
+  "tris": 42
+ },
+ {
+  "id": "mod_kick_02",
+  "kind": "kick",
+  "width": 10.578,
+  "length": 11.481,
+  "height": 2.473,
+  "tris": 204
+ },
+ {
+  "id": "mod_kick_03",
+  "kind": "kick",
+  "width": 8.08,
+  "length": 9.652,
+  "height": 1.786,
+  "tris": 348
+ },
+ {
+  "id": "mod_kick_04",
+  "kind": "kick",
+  "width": 11.5,
+  "length": 16.866,
+  "height": 6.49,
+  "tris": 38
+ },
+ {
+  "id": "mod_kick_05",
+  "kind": "kick",
+  "width": 5.994,
+  "length": 11.705,
+  "height": 3.283,
+  "tris": 102
+ },
+ {
+  "id": "mod_kick_06",
+  "kind": "kick",
+  "width": 4.775,
+  "length": 7.242,
+  "height": 1.786,
+  "tris": 98
+ },
+ {
+  "id": "mod_kick_07",
+  "kind": "kick",
+  "width": 5.994,
+  "length": 9.802,
+  "height": 2.456,
+  "tris": 98
+ },
+ {
+  "id": "mod_kick_08",
+  "kind": "kick",
+  "width": 4.775,
+  "length": 8.747,
+  "height": 2.217,
+  "tris": 98
+ },
+ {
+  "id": "mod_kick_09",
+  "kind": "kick",
+  "width": 5.994,
+  "length": 16.063,
+  "height": 4.507,
+  "tris": 206
+ },
+ {
+  "id": "mod_kick_10",
+  "kind": "kick",
+  "width": 5.736,
+  "length": 11.125,
+  "height": 2.811,
+  "tris": 160
+ },
+ {
+  "id": "mod_kick_11",
+  "kind": "kick",
+  "width": 5.994,
+  "length": 15.735,
+  "height": 3.414,
+  "tris": 98
+ },
+ {
+  "id": "mod_kick_12",
+  "kind": "kick",
+  "width": 7.264,
+  "length": 18.579,
+  "height": 4.259,
+  "tris": 200
+ },
+ {
+  "id": "mod_kick_13",
+  "kind": "kick",
+  "width": 3.937,
+  "length": 7.314,
+  "height": 1.004,
+  "tris": 196
+ },
+ {
+  "id": "mod_rail_00",
+  "kind": "rail",
+  "width": 0.203,
+  "length": 4.572,
+  "height": 0.462,
+  "tris": 27
+ },
+ {
+  "id": "mod_rail_01",
+  "kind": "rail",
+  "width": 1.042,
+  "length": 6.096,
+  "height": 1.24,
+  "tris": 366
+ },
+ {
+  "id": "mod_rail_02",
+  "kind": "rail",
+  "width": 0.254,
+  "length": 3.558,
+  "height": 1.764,
+  "tris": 47
+ },
+ {
+  "id": "mod_rail_03",
+  "kind": "rail",
+  "width": 0.254,
+  "length": 2.471,
+  "height": 1.2,
+  "tris": 56
+ },
+ {
+  "id": "mod_rail_04",
+  "kind": "rail",
+  "width": 0.203,
+  "length": 4.571,
+  "height": 0.808,
+  "tris": 284
+ },
+ {
+  "id": "mod_rail_05",
+  "kind": "rail",
+  "width": 1.219,
+  "length": 3.658,
+  "height": 0.371,
+  "tris": 26
+ },
+ {
+  "id": "mod_rail_06",
+  "kind": "rail",
+  "width": 0.508,
+  "length": 4.877,
+  "height": 0.508,
+  "tris": 102
+ },
+ {
+  "id": "mod_rail_07",
+  "kind": "rail",
+  "width": 0.152,
+  "length": 4.877,
+  "height": 0.559,
+  "tris": 38
+ },
+ {
+  "id": "mod_rail_08",
+  "kind": "rail",
+  "width": 0.203,
+  "length": 6.096,
+  "height": 1.249,
+  "tris": 316
+ }
+]

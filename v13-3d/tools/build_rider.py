@@ -92,59 +92,6 @@ bm.to_mesh(body.data)
 bm.free()
 print('INFO corps : %d faces cachées retirées, %d gardées (tête, cheveux, cou)' % (len(doomed), len(body.data.polygons)))
 
-# ---------------------------------------------------------------- V13 : squelette haute articulation (2x) + os secondaires tissu léger
-def add_v13_bones():
-    bpy.ops.object.select_all(action='DESELECT')
-    arm.select_set(True)
-    bpy.context.view_layer.objects.active = arm
-    bpy.ops.object.mode_set(mode='EDIT')
-    eb = arm.data.edit_bones
-    def add_b(name, parent_name, head, tail):
-        par = eb.get(B + parent_name)
-        if not par or (B + name) in eb:
-            return
-        b = eb.new(B + name)
-        b.parent = par
-        b.head = Vector(head)
-        b.tail = Vector(tail)
-        b.use_deform = True
-    # Colonne & bassin étendus
-    if (B + 'Spine2') in eb and (B + 'Neck') in eb:
-        s2, nk = eb[B + 'Spine2'], eb[B + 'Neck']
-        add_b('Chest', 'Spine2', s2.head.lerp(nk.head, 0.52), nk.head)
-    if (B + 'Hips') in eb:
-        hp = eb[B + 'Hips']
-        add_b('PelvisFlex', 'Hips', hp.head, hp.head + Vector((0, 0, -0.09)))
-    # Membres supérieurs & inférieurs articulés (twist, poignets, genoux, chevilles, pointes)
-    for side in ('Left', 'Right'):
-        if (B + side + 'Arm') in eb and (B + side + 'ForeArm') in eb:
-            a, fa = eb[B + side + 'Arm'], eb[B + side + 'ForeArm']
-            add_b(side + 'ArmTwist', side + 'Arm', a.head.lerp(fa.head, 0.5), fa.head)
-        if (B + side + 'ForeArm') in eb and (B + side + 'Hand') in eb:
-            fa, hd = eb[B + side + 'ForeArm'], eb[B + side + 'Hand']
-            add_b(side + 'ForeArmTwist', side + 'ForeArm', fa.head.lerp(hd.head, 0.5), hd.head)
-            add_b(side + 'Wrist', side + 'ForeArm', hd.head, hd.tail)
-        if (B + side + 'Leg') in eb and (B + side + 'Foot') in eb:
-            lg, ft = eb[B + side + 'Leg'], eb[B + side + 'Foot']
-            add_b(side + 'KneeFlex', side + 'Leg', lg.head, lg.head.lerp(ft.head, 0.35))
-            add_b(side + 'Ankle', side + 'Foot', ft.head, ft.head + Vector((0, -0.06, -0.04)))
-            add_b(side + 'ToeTip', side + 'Foot', ft.tail, ft.tail + Vector((0, -0.08, 0.0)))
-    # Os secondaires tissu ultra-léger (spring/jiggle : ourlet veste, capuche, bas de pantalon baggy)
-    inv_m = arm.matrix_world.inverted()
-    w2a = lambda p: inv_m @ Vector(p)
-    add_b('HemBack',  'Hips', w2a((0.0,  0.14, 0.88)), w2a((0.0,  0.18, 0.74)))
-    add_b('HemFront', 'Hips', w2a((0.0, -0.14, 0.88)), w2a((0.0, -0.18, 0.74)))
-    add_b('HemLeft',  'Hips', w2a((0.18, 0.0,  0.88)), w2a((0.22, 0.0,  0.74)))
-    add_b('HemRight', 'Hips', w2a((-0.18, 0.0, 0.88)), w2a((-0.22, 0.0, 0.74)))
-    add_b('HoodJiggle', 'Spine2', w2a((0.0, 0.09, 1.29)), w2a((0.0, 0.16, 1.20)))
-    add_b('PantCuffL', 'LeftLeg',  w2a((0.11, 0.0, 0.24)), w2a((0.11, 0.0, 0.08)))
-    add_b('PantCuffR', 'RightLeg', w2a((-0.11, 0.0, 0.24)), w2a((-0.11, 0.0, 0.08)))
-    n_tot = len(eb)
-    bpy.ops.object.mode_set(mode='OBJECT')
-    print('INFO squelette V13 : %d os actifs (dont 21 nouvelles articulations + spring bones tissu)' % n_tot)
-
-add_v13_bones()
-
 # ---------------------------------------------------------------- outils de couture
 materials = {}
 
@@ -257,22 +204,13 @@ def torso_weights(x, y, z):
     w = {'Hips': 1 - ramp(z, 0.93, 1.04),
          'Spine': ramp(z, 0.93, 1.04) * (1 - ramp(z, 1.05, 1.12)),
          'Spine1': ramp(z, 1.05, 1.12) * (1 - ramp(z, 1.13, 1.21)),
-         'Spine2': ramp(z, 1.13, 1.21) * (1 - ramp(z, 1.24, 1.32)),
-         'Chest': ramp(z, 1.24, 1.32)}
+         'Spine2': ramp(z, 1.13, 1.21)}
     side = 'Left' if x > 0 else 'Right'
-    low = (1 - ramp(z, 0.80, 0.96)) * ramp(abs(x), 0.025, 0.09)
+    low = (1 - ramp(z, 0.86, 0.98)) * ramp(abs(x), 0.025, 0.09)     # l'ourlet suit un peu les cuisses
     if low > 0:
         for k in list(w):
-            w[k] *= 1 - 0.40 * low
-        w[side + 'UpLeg'] = 0.40 * low
-    # Poids spring-bones sur le bas flottant de la veste ultra-baggy
-    hem = 1 - ramp(z, 0.74, 0.90)
-    if hem > 0.01:
-        hb = hem * 0.55
-        for k in list(w):
-            w[k] *= 1 - hb
-        w['HemBack' if y >= 0 else 'HemFront'] = hb * (0.35 + 0.65 * abs(y) / max(0.01, abs(x) + abs(y)))
-        w['HemLeft' if x >= 0 else 'HemRight'] = hb * (0.35 + 0.65 * abs(x) / max(0.01, abs(x) + abs(y)))
+            w[k] *= 1 - 0.45 * low
+        w[side + 'UpLeg'] = 0.45 * low
     sh = ramp(abs(x), 0.07, 0.17) * ramp(z, 1.17, 1.27)             # épaules
     if sh > 0:
         for k in list(w):
@@ -284,14 +222,14 @@ def torso_weights(x, y, z):
 
 def jacket():
     c = Cloth()
-    # z, demi-largeur, demi-profondeur, décalage y (coupe ultra-baggy V13)
-    P = [(0.740, 0.220, 0.174, 0.014), (0.785, 0.230, 0.182, 0.014), (0.86, 0.212, 0.168, 0.012),
-         (0.95, 0.188, 0.152, 0.010), (1.04, 0.180, 0.146, 0.008), (1.12, 0.186, 0.152, 0.006),
-         (1.20, 0.196, 0.158, 0.006), (1.26, 0.192, 0.144, 0.008), (1.298, 0.154, 0.118, 0.010),
-         (1.324, 0.098, 0.092, 0.010), (1.340, 0.070, 0.074, 0.010), (1.370, 0.066, 0.072, 0.006)]
-    N, zs = 52, []
+    # z, demi-largeur, demi-profondeur, décalage y
+    P = [(0.815, 0.178, 0.140, 0.012), (0.845, 0.186, 0.147, 0.012), (0.90, 0.170, 0.135, 0.010),
+         (0.97, 0.150, 0.122, 0.008), (1.04, 0.146, 0.118, 0.006), (1.11, 0.153, 0.126, 0.004),
+         (1.19, 0.166, 0.134, 0.004), (1.255, 0.170, 0.126, 0.008), (1.295, 0.142, 0.110, 0.010),
+         (1.322, 0.092, 0.088, 0.010), (1.338, 0.066, 0.072, 0.010), (1.368, 0.064, 0.070, 0.006)]
+    N, zs = 40, []
     for a, b in zip(P, P[1:]):
-        steps = max(1, int((b[0] - a[0]) / 0.011 + 0.5))
+        steps = max(1, int((b[0] - a[0]) / 0.014 + 0.5))
         zs += [a[0] + (b[0] - a[0]) * i / steps for i in range(steps)]
     zs.append(P[-1][0])
     rings = []
@@ -301,52 +239,53 @@ def jacket():
         for i in range(N):
             t = 2 * math.pi * i / N
             ct, st = math.cos(t), math.sin(t)
-            x = a * math.copysign(abs(ct) ** 0.88, ct)
-            y = cy + b * math.copysign(abs(st) ** 0.90, st)
-            fold = (math.sin(z * 85 + 3.4 * math.sin(t * 3 + z * 7)) * 0.0044 * (1 - ramp(z, 1.16, 1.26))
-                    + math.sin(t * 6 + z * 16) * 0.0068 * (1 - ramp(z, 0.82, 1.02))
-                    + wrinkle((x, y, z), 0.012, 15.0)) * (1 - ramp(z, 1.30, 1.33))
+            # section « coussin » : plus carrée qu'une ellipse
+            x = a * math.copysign(abs(ct) ** 0.82, ct)
+            y = cy + b * math.copysign(abs(st) ** 0.86, st)
+            fold = (math.sin(z * 92 + 3.4 * math.sin(t * 3 + z * 7)) * 0.0027 * (1 - ramp(z, 1.16, 1.26))
+                    + math.sin(t * 7 + z * 19) * 0.0036 * (1 - ramp(z, 0.86, 1.02))
+                    + wrinkle((x, y, z), 0.0095, 17.0)) * (1 - ramp(z, 1.30, 1.33))
             d = Vector((ct, st, 0))
             co = Vector((x, y, z)) + d * fold
-            ring.append(c.vert(co, torso_weights(co.x, co.y, co.z), 1.0 + min(0.0, fold) * 26, (i / N, (z - 0.74) / 0.61)))
+            ring.append(c.vert(co, torso_weights(co.x, co.y, co.z), 1.0 + min(0.0, fold) * 28, (i / N, (z - 0.80) / 0.55)))
         rings.append(ring)
 
     def mat(p):
+        # V9 : tout le buste est peint dans UNE texture (modèles fidèles aux photos : blocs de couleur, dossard, fermetures…)
         if p.z > 1.325:
-            return 'JacketAccent'
+            return 'JacketAccent'                                    # col
         return 'JacketPanel'
     c.loft(rings, mat)
 
-    # manches très amples + twist avant-bras
-    S = [(0.060, 0.104, 0.120), (0.11, 0.110, 0.116), (0.17, 0.098, 0.102), (0.25, 0.090, 0.094),
-         (0.32, 0.086, 0.090), (0.345, 0.094, 0.098), (0.40, 0.084, 0.088), (0.46, 0.088, 0.094),
-         (0.505, 0.090, 0.096), (0.528, 0.056, 0.056), (0.548, 0.046, 0.046)]
+    # manches larges, plis au coude et au poignet
+    S = [(0.060, 0.078, 0.092), (0.11, 0.084, 0.088), (0.17, 0.074, 0.076), (0.25, 0.066, 0.068),
+         (0.32, 0.063, 0.066), (0.345, 0.069, 0.073), (0.40, 0.061, 0.064), (0.46, 0.064, 0.069),
+         (0.505, 0.068, 0.073), (0.528, 0.047, 0.047), (0.548, 0.042, 0.042)]
     for sgn, side in ((1, 'Left'), (-1, 'Right')):
         rings = []
-        K = 52
+        K = 44
         for k in range(K + 1):
             u = 0.060 + (0.548 - 0.060) * k / K
             ry, rz = prof(S, u)
-            droop = 0.025 * math.exp(-((u - 0.42) / 0.13) ** 2) + 0.014 * math.exp(-((u - 0.2) / 0.10) ** 2)
+            droop = 0.016 * math.exp(-((u - 0.42) / 0.12) ** 2) + 0.01 * math.exp(-((u - 0.2) / 0.09) ** 2)
             ring = []
-            for i in range(30):
-                t = 2 * math.pi * i / 30
-                fold = (math.sin(u * 155 + 2.6 * math.sin(t * 2 + 1)) * 0.0085 * math.exp(-((u - 0.345) / 0.055) ** 2)
-                        + math.sin(u * 185 + t * 2) * 0.0072 * math.exp(-((u - 0.49) / 0.045) ** 2)
-                        + wrinkle((u * sgn, math.cos(t) * 0.08, math.sin(t) * 0.08), 0.0085))
+            for i in range(24):
+                t = 2 * math.pi * i / 24
+                fold = (math.sin(u * 170 + 2.6 * math.sin(t * 2 + 1)) * 0.0058 * math.exp(-((u - 0.345) / 0.05) ** 2)
+                        + math.sin(u * 200 + t * 2) * 0.005 * math.exp(-((u - 0.49) / 0.04) ** 2)
+                        + wrinkle((u * sgn, math.cos(t) * 0.07, math.sin(t) * 0.07), 0.006))
                 if u > 0.52:
                     fold *= 0.2
-                co = (sgn * u, 0.006 + (ry + fold) * math.cos(t), 1.268 - droop * (0.6 - 0.4 * math.sin(t)) + (rz + fold) * math.sin(t))
+                co = (sgn * u, 0.006 + (ry + fold) * math.cos(t), 1.272 - droop * (0.6 - 0.4 * math.sin(t)) + (rz + fold) * math.sin(t))
                 w = {'Spine2': 0.55 * (1 - ramp(u, 0.065, 0.12)),
                      side + 'Shoulder': 0.45 * (1 - ramp(u, 0.065, 0.12)),
                      side + 'Arm': ramp(u, 0.065, 0.135) * (1 - ramp(u, 0.30, 0.39)),
-                     side + 'ForeArm': ramp(u, 0.30, 0.39) * (1 - ramp(u, 0.44, 0.52)),
-                     side + 'ForeArmTwist': ramp(u, 0.44, 0.52)}
-                ring.append(c.vert(co, w, 1.0 + min(0.0, fold) * 24, (i / 30, 1.0 - k / K)))
+                     side + 'ForeArm': ramp(u, 0.30, 0.39)}
+                ring.append(c.vert(co, w, 1.0 + min(0.0, fold) * 24, (i / 24, 1.0 - k / K)))
             rings.append(ring)
         c.loft(rings, lambda p: 'JacketSleeve')
 
-    # capuche repliée dans le dos (reliée à HoodJiggle)
+    # capuche repliée dans le dos
     rings = []
     for k in range(9):
         phi = -0.5 + 1.9 * k / 8
@@ -354,10 +293,10 @@ def jacket():
         for i in range(24):
             t = math.pi * i / 23
             r = 1.0 + wrinkle((math.cos(t), phi, math.sin(t)), 0.10, 3.0)
-            x = 0.132 * math.cos(t) * math.cos(phi * 0.55) * r
-            y = 0.078 + 0.092 * math.sin(t) * math.cos(phi * 0.45) * r
-            z = 1.265 + 0.088 * math.sin(phi) - 0.025 * math.sin(t) * (1 - phi)
-            ring.append(c.vert((x, y, z), {'Spine2': 0.45, 'HoodJiggle': 0.55}, 0.86 + 0.14 * math.sin(t)))
+            x = 0.128 * math.cos(t) * math.cos(phi * 0.55) * r
+            y = 0.075 + 0.088 * math.sin(t) * math.cos(phi * 0.45) * r
+            z = 1.265 + 0.085 * math.sin(phi) - 0.025 * math.sin(t) * (1 - phi)
+            ring.append(c.vert((x, y, z), {'Spine2': 1.0}, 0.86 + 0.14 * math.sin(t)))
         rings.append(ring)
     c.loft(rings, lambda p: 'Jacket' if p.z < 1.325 else 'JacketAccent', closed=False)
     return c.build('Jacket')
@@ -366,8 +305,8 @@ def jacket():
 # ---------------------------------------------------------------- pantalon baggy
 def pants():
     c = Cloth()
-    P = [(0.800, 0.136, 0.126, 0.014), (0.86, 0.158, 0.146, 0.014), (0.93, 0.162, 0.140, 0.012),
-         (0.99, 0.148, 0.124, 0.010), (1.025, 0.128, 0.106, 0.008)]
+    P = [(0.800, 0.100, 0.096, 0.012), (0.86, 0.128, 0.118, 0.012), (0.93, 0.136, 0.116, 0.010),
+         (0.99, 0.128, 0.106, 0.008), (1.025, 0.116, 0.096, 0.008)]
     rings = []
     for k in range(17):
         z = 0.800 + (1.025 - 0.800) * k / 16
@@ -383,31 +322,29 @@ def pants():
         rings.append(ring)
     c.loft(rings, lambda p: 'PantsAccent' if p.z > 1.005 else 'Pants', cap_start=True)
 
-    # jambes : z, rayon, centre x, centre y (extra baggy V13 + spring bones PantCuffL/R)
-    L = [(0.082, 0.152, 0.108, -0.006), (0.125, 0.188, 0.108, -0.008), (0.20, 0.198, 0.107, -0.006),
-         (0.28, 0.186, 0.105, -0.002), (0.40, 0.174, 0.102, 0.002), (0.52, 0.162, 0.098, 0.004),
-         (0.60, 0.156, 0.094, 0.002), (0.70, 0.158, 0.088, 0.008), (0.80, 0.160, 0.080, 0.012),
-         (0.88, 0.146, 0.070, 0.012), (0.93, 0.116, 0.064, 0.012)]
+    # jambes : z, rayon, centre x, centre y
+    L = [(0.128, 0.086, 0.106, -0.006), (0.152, 0.112, 0.106, -0.008), (0.20, 0.126, 0.105, -0.006),
+         (0.28, 0.115, 0.103, -0.002), (0.40, 0.106, 0.100, 0.002), (0.52, 0.099, 0.096, 0.004),
+         (0.60, 0.095, 0.092, 0.002), (0.70, 0.099, 0.086, 0.008), (0.80, 0.105, 0.078, 0.012),
+         (0.88, 0.101, 0.068, 0.012), (0.93, 0.082, 0.064, 0.012)]
     for sgn, side in ((1, 'Left'), (-1, 'Right')):
-        cuff_bone = 'PantCuffL' if sgn > 0 else 'PantCuffR'
         rings = []
-        K = 72
+        K = 62
         for k in range(K + 1):
-            z = 0.082 + (0.93 - 0.082) * k / K
+            z = 0.128 + (0.93 - 0.128) * k / K
             r, cx, cy = prof(L, z)
             ring = []
-            for i in range(36):
-                t = 2 * math.pi * i / 36
-                stack = math.sin(z * 106 + 2.9 * math.sin(t * 2 + sgn)) * 0.015 * (1 - ramp(z, 0.24, 0.39)) * ramp(z, 0.095, 0.140)
-                knee = math.sin(z * 108 + 3.0 * math.cos(t + sgn)) * 0.0095 * math.exp(-((z - 0.575) / 0.080) ** 2)
-                fold = stack + knee + wrinkle((sgn * cx + math.cos(t) * r, math.sin(t) * r, z), 0.011)
-                co = (sgn * cx + (r + fold) * math.cos(t), cy + (r * 1.07 + fold) * math.sin(t), z)
-                cuff_w = (1 - ramp(z, 0.085, 0.28)) * 0.52
-                w = {side + 'Leg': (1 - ramp(z, 0.525, 0.64)) * (1 - cuff_w),
-                     cuff_bone: cuff_w,
+            # V9 : u dans le même sens pour les deux jambes (le texte se lit droit sur chacune)
+            for i in range(28):
+                t = 2 * math.pi * i / 28
+                stack = math.sin(z * 118 + 2.9 * math.sin(t * 2 + sgn)) * 0.0084 * (1 - ramp(z, 0.25, 0.37)) * ramp(z, 0.135, 0.165)
+                knee = math.sin(z * 112 + 3.0 * math.cos(t + sgn)) * 0.0062 * math.exp(-((z - 0.575) / 0.075) ** 2)
+                fold = stack + knee + wrinkle((sgn * cx + math.cos(t) * r, math.sin(t) * r, z), 0.0072)
+                co = (sgn * cx + (r + fold) * math.cos(t), cy + (r * 1.04 + fold) * math.sin(t), z)
+                w = {side + 'Leg': 1 - ramp(z, 0.525, 0.64),
                      side + 'UpLeg': ramp(z, 0.525, 0.64) * (1 - 0.4 * ramp(z, 0.85, 0.93)),
                      'Hips': 0.4 * ramp(z, 0.85, 0.93)}
-                ring.append(c.vert(co, w, 1.0 + min(0.0, fold) * 21, ((t % (2 * math.pi)) / (2 * math.pi), (z - 0.082) / 0.848)))
+                ring.append(c.vert(co, w, 1.0 + min(0.0, fold) * 21, ((t % (2 * math.pi)) / (2 * math.pi), (z - 0.128) / 0.8)))
             rings.append(ring)
 
         def mat(p, sgn=sgn):
@@ -706,15 +643,6 @@ def goggles(up):
 headgear = [helmet()] + list(beanie()) + [goggles(False), goggles(True)]
 garments = [jacket(), pants(), mitts(), boots()]
 for g in garments + headgear:
-    bpy.ops.object.select_all(action='DESELECT')
-    g.select_set(True)
-    bpy.context.view_layer.objects.active = g
-    sub = g.modifiers.new('Subsurf', 'SUBSURF')
-    sub.levels = 1
-    sub.render_levels = 1
-    bpy.ops.object.modifier_apply(modifier=sub.name)
-    for p in g.data.polygons:
-        p.use_smooth = True
     print('INFO %-8s sommets=%d faces=%d' % (g.name, len(g.data.vertices), len(g.data.polygons)))
 
 # ---------------------------------------------------------------- export
@@ -723,8 +651,7 @@ bpy.ops.object.select_all(action='DESELECT')
 for o in [arm] + list(head_parts.values()) + garments + headgear:
     o.select_set(True)
 bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, 'rider_v10.glb'), export_format='GLB', use_selection=True,
-                          export_yup=True, export_skins=True, export_animations=False, export_materials='EXPORT',
-                          export_draco_mesh_compression_enable=True, export_draco_mesh_compression_level=6)
+                          export_yup=True, export_skins=True, export_animations=False, export_materials='EXPORT')
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, 'blend', 'rider_v10.blend'))
 
 # ---------------------------------------------------------------- aperçus (combinaisons de tête + corps entier + position fléchie)

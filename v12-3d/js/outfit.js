@@ -22,6 +22,7 @@ export const SKI_SHAPES = [
   { id: 'slim', name: 'JIB SLIM 94' },
   { id: 'free', name: 'FREERIDE 128' },
   { id: 'jib', name: 'MINI JIB 104' },
+  { id: 'board', name: 'SNOWBOARD 158' },
 ];
 export const HEAD_TYPES = ['none', 'helmet', 'beanie'];
 export const GOGGLE_MODES = ['none', 'on', 'up'];

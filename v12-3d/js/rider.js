@@ -247,10 +247,28 @@ function airPose(p, R, time, ctx) {
     p.hly += orgA * 0.07 * styleW; p.hry -= orgB * 0.07 * styleW;
   }
 
-  // Dès qu'une figure est engagée : position groupée, genoux vers le buste
+  // Dès qu'une figure est engagée : position groupée, genoux vers le buste + balancier fluide des bras/buste (style baggy détendu)
   if (rotW > 0.02) {
     p.ly += 0.13 * rotW; p.ry += 0.11 * rotW; p.hipY -= 0.05 * rotW; p.spP += 0.10 * rotW;
     p.hly -= 0.06 * rotW; p.hry -= 0.06 * rotW;
+  }
+  if (R.air < 0.30) {
+    const launch = Math.sin(clam(R.air / 0.30, 0, 1) * PI);
+    p.hlz += 0.24 * launch; p.hrz += 0.24 * launch;
+    p.hly += 0.18 * launch; p.hry += 0.18 * launch;
+    p.hlx -= 0.14 * launch; p.hrx += 0.14 * launch;
+    p.spP -= 0.14 * launch;
+  }
+  if (rotW > 0.04 && !R.grab) {
+    const sw = Math.sin(R.air * 6.8);
+    const whip = clam(R.spinVel * 0.055, -0.32, 0.32);
+    const pitchSw = clam(R.flipVel * 0.05, -0.26, 0.26);
+    p.hly += (0.14 * sw + Math.abs(whip) * 0.35) * rotW;
+    p.hry += (-0.14 * sw + Math.abs(whip) * 0.35) * rotW;
+    p.hlz += (pitchSw + whip * 0.6) * rotW;
+    p.hrz += (pitchSw - whip * 0.6) * rotW;
+    p.hlx -= 0.16 * rotW; p.hrx += 0.16 * rotW;
+    p.shL += 0.18 * sw * rotW; p.shR -= 0.18 * sw * rotW;
   }
   // Les épaules amorcent chaque rotation environ 0,1 s avant les skis : décalage = vitesse × 0,1 s
   const leadYaw = clam((R.spinVel + (R.offKind ? R.offDir * R.offVel : 0)) * 0.10, -0.9, 0.9);
@@ -447,7 +465,9 @@ if (uSkR > 0.0) {
     RM.sk.color.set(top); RM.st.color.set(acc); RM.bindAccent.color.set(acc); RM.po.color.set(acc);
     let shapeChanged = false;
     if (o.skis.shape !== skiShape) { skiShape = o.skis.shape; shapeChanged = true; mount(); }
-    rig.poleL.visible = !!o.poles; rig.poleR.visible = !!o.poles;
+    const isBoard = skiShape === 'board';
+    rig.skiR.visible = !isBoard;
+    rig.poleL.visible = !!o.poles && !isBoard; rig.poleR.visible = !!o.poles && !isBoard;
     if (!rig.loaded) return shapeChanged;
     const J = o.jacket, P = o.pants, H = o.head, G = o.goggles;
     const map = {
@@ -744,8 +764,15 @@ if (uSkR > 0.0) {
   }
 
   function apply(p, R, air, ground) {
-    rig.skiL.position.set(p.lx, p.ly, p.lz); rig.skiL.rotation.set(p.lp, p.lyw, p.lr, 'YXZ');
-    rig.skiR.position.set(p.rx, p.ry, p.rz); rig.skiR.rotation.set(p.rp, p.ryw, p.rr, 'YXZ');
+    const isBoard = skiShape === 'board';
+    rig.skiR.visible = !isBoard;
+    if (isBoard) {
+      rig.skiL.position.set(0, (p.ly + p.ry) * 0.5, (p.lz + p.rz) * 0.5);
+      rig.skiL.rotation.set((p.lp + p.rp) * 0.5, (p.lyw + p.ryw) * 0.5, (p.lr + p.rr) * 0.5, 'YXZ');
+    } else {
+      rig.skiL.position.set(p.lx, p.ly, p.lz); rig.skiL.rotation.set(p.lp, p.lyw, p.lr, 'YXZ');
+      rig.skiR.position.set(p.rx, p.ry, p.rz); rig.skiR.rotation.set(p.rp, p.ryw, p.rr, 'YXZ');
+    }
     rig.skiL.updateMatrix(); rig.skiR.updateMatrix();
     handSk[0].set(p.hlx, p.hly, p.hlz); handSk[1].set(p.hrx, p.hry, p.hrz);
 
@@ -765,20 +792,21 @@ if (uSkR > 0.0) {
         eul.set(x, y, z, 'YXZ'); qTmp.setFromEuler(eul);
         if (base) B[name].quaternion.copy(rig.restQ[name]).multiply(qTmp); else B[name].quaternion.multiply(qTmp);
       };
-      turn('Hips', p.spP * 0.22, p.spT * 0.18, p.spR * 0.25, true);
-      for (const [n, w] of [['Spine', 0.30], ['Spine1', 0.35], ['Spine2', 0.35]]) turn(n, p.spP * w * 0.88, p.spT * w * 0.88, p.spR * w * 0.85);
+      const sbYaw = isBoard ? 0.86 : 0;
+      turn('Hips', p.spP * 0.22, p.spT * 0.18 + sbYaw, p.spR * 0.25, true);
+      for (const [n, w] of [['Spine', 0.30], ['Spine1', 0.35], ['Spine2', 0.35]]) turn(n, p.spP * w * 0.88, p.spT * w * 0.88 + sbYaw * w * 0.22, p.spR * w * 0.85);
       turn('LeftShoulder', p.shL * 0.45, 0, p.shL * 0.55);
       turn('RightShoulder', p.shR * 0.45, 0, -p.shR * 0.55);
-      turn('Neck', p.hdP * 0.46, p.hdY * 0.46, p.hdR * 0.46);
-      turn('Head', p.hdP * 0.54, p.hdY * 0.54, p.hdR * 0.54);
+      turn('Neck', p.hdP * 0.46, p.hdY * 0.46 - sbYaw * 0.36, p.hdR * 0.46);
+      turn('Head', p.hdP * 0.54, p.hdY * 0.54 - sbYaw * 0.42, p.hdR * 0.54);
       rig.fbx.updateMatrixWorld(true);
       invModel.copy(rig.fbx.matrixWorld).invert();
 
-      // jambes : les chevilles suivent les fixations
-      const legs = [['Left', rig.skiL, 1], ['Right', rig.skiR, -1]];
+      // jambes : les chevilles suivent les fixations (ou les 2 straps du snowboard en stance profil)
+      const legs = [['Left', isBoard ? rig.skiL : rig.skiL, 1], ['Right', isBoard ? rig.skiL : rig.skiR, -1]];
       legs.forEach(([name, ski], i) => {
         modelPose(B[name + 'UpLeg'], hipJ[i], qTmp);
-        grabPt.set(0, 0.145, 0.02).applyMatrix4(ski.matrix);
+        grabPt.set(0, 0.145, isBoard ? (i ? 0.27 : -0.27) : 0.02).applyMatrix4(ski.matrix);
         toModel(grabPt.x, grabPt.y, grabPt.z, ankle[i]);
         pole.set((i ? -1 : 1) * 0.16 - (i ? p.rr : p.lr) * 0.45, 0, 1);       // genoux un peu ouverts : allure baggy
         solveIK(hipJ[i], ankle[i], rig.len[name + 'UpLeg'], rig.len[name + 'Leg'], pole, knee[i], end[i]);

@@ -11,10 +11,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, '..', 'assets_v10')
 # forme : bouts (m), demi-largeurs patin / spatule / talon, relevés spatule / talon, dessin du dessus
 SHAPES = {
-    'park': dict(tail=-0.88, tip=0.91, w0=0.059, wt=0.074, wl=0.069, rt=0.078, rl=0.060, graphic='chevron', label='PARK TWIN 118 mm'),
-    'slim': dict(tail=-0.80, tip=0.82, w0=0.047, wt=0.060, wl=0.057, rt=0.066, rl=0.055, graphic='stripes', label='JIB SLIM 94 mm'),
-    'free': dict(tail=-0.92, tip=0.99, w0=0.064, wt=0.084, wl=0.066, rt=0.100, rl=0.035, graphic='diagonal', label='FREERIDE 128 mm'),
-    'jib':  dict(tail=-0.74, tip=0.77, w0=0.052, wt=0.067, wl=0.065, rt=0.072, rl=0.065, graphic='checker', label='MINI JIB 104 mm'),
+    'park':  dict(tail=-0.89, tip=0.91, w0=0.059, wt=0.075, wl=0.072, rt=0.092, rl=0.084, graphic='chevron', label='PARK TWIN 118 mm'),
+    'slim':  dict(tail=-0.80, tip=0.82, w0=0.047, wt=0.060, wl=0.057, rt=0.072, rl=0.064, graphic='stripes', label='JIB SLIM 94 mm'),
+    'free':  dict(tail=-0.92, tip=0.99, w0=0.064, wt=0.084, wl=0.066, rt=0.105, rl=0.042, graphic='diagonal', label='FREERIDE 128 mm'),
+    'jib':   dict(tail=-0.75, tip=0.77, w0=0.052, wt=0.068, wl=0.066, rt=0.084, rl=0.080, graphic='checker', label='MINI JIB 104 mm'),
+    'board': dict(tail=-0.78, tip=0.80, w0=0.126, wt=0.148, wl=0.148, rt=0.078, rl=0.078, graphic='chevron', label='SNOWBOARD 158'),
 }
 S = SHAPES['park']
 TAIL, TIP = S['tail'], S['tip']
@@ -188,6 +189,15 @@ def bindings(M):
     block('HeelLever', M, 'BindMetal', 0, -0.222, top + 0.052, 0.044, 0.062, 0.016, 0.85, 0.005, 0.50)
 
 
+def board_bindings(M):
+    top = base_z(0) + thick(0)
+    for y_pos in (0.27, -0.27):
+        block('Base_%+.2f' % y_pos, M, 'BindDark', 0, y_pos, top + 0.008, 0.20, 0.14, 0.016, 0.7, 0.006)
+        block('Highback_%+.2f' % y_pos, M, 'SkiAccent', -0.095, y_pos, top + 0.085, 0.022, 0.125, 0.145, 0.75, 0.008)
+        block('Strap_%+.2f' % y_pos, M, 'BindDark', 0.01, y_pos, top + 0.058, 0.17, 0.048, 0.024, 0.7, 0.006)
+        block('Buckle_%+.2f' % y_pos, M, 'BindMetal', 0.085, y_pos, top + 0.058, 0.026, 0.034, 0.016, 0.8, 0.004)
+
+
 def build(name):
     set_shape(name)
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -200,9 +210,10 @@ def build(name):
         'BindMetal': mat('BindMetal', (0.52, 0.60, 0.70), 0.22, 0.9),
     }
     ski_body(M)
-    bindings(M)
+    board_bindings(M) if name == 'board' else bindings(M)
     os.makedirs(os.path.join(OUT, 'blend'), exist_ok=True)
-    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, 'ski_%s.glb' % name), export_format='GLB', export_yup=True, export_materials='EXPORT')
+    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, 'ski_%s.glb' % name), export_format='GLB', export_yup=True,
+                              export_materials='EXPORT', export_draco_mesh_compression_enable=True, export_draco_mesh_compression_level=6)
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, 'blend', 'ski_%s.blend' % name))
     print('INFO ski %-5s %s : patin %.0f mm, spatule %.0f mm, talon %.0f mm, longueur %.2f m'
           % (name, S['label'], half_width(0) * 2000, max(half_width(i / 100) for i in range(40, 80)) * 2000, max(half_width(-i / 100) for i in range(40, 80)) * 2000, TIP - TAIL))

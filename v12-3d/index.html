@@ -107,6 +107,7 @@ html,body{position:fixed;inset:0;width:100%;height:100%;overflow:hidden;backgrou
 .stats b{display:block;font-size:15.5px;font-weight:900;color:#fff}
 .stats span{font-size:8.5px;font-weight:800;letter-spacing:1.3px;color:#8cb2de}
 #boot .tag{line-height:1.5;letter-spacing:1.5px;margin-top:14px}
+@media (max-width:768px){#fig{display:none!important}}
 </style>
 </head>
 <body>
@@ -143,8 +144,8 @@ html,body{position:fixed;inset:0;width:100%;height:100%;overflow:hidden;backgrou
         <span>100% nature, poudreuse épaisse, barres rocheuses & sapins</span>
       </button>
       <button id="m3" class="mapbtn" data-map="3">
-        <b>4. SLOPESTYLE CUP</b>
-        <span>Piste étroite et symétrique : tables jumelées, kicker → rail, rails XL & fins</span>
+        <b>4. VILLAGE STREET</b>
+        <span>Maisons/toits skiables, gros tuyaux noirs au sol & gros kicks à gauche</span>
       </button>
       <button id="m5" class="mapbtn" data-map="5">
         <b>5. CHAMONIX · SPEEDRIDING</b>
@@ -204,6 +205,17 @@ html,body{position:fixed;inset:0;width:100%;height:100%;overflow:hidden;backgrou
 <div id="pause" class="ov">
   <div class="card smw">
     <div class="t2 w">PAUSE</div>
+    <div class="stats" id="pStats">
+      <div><b id="pDist">0 m</b><span>DISTANCE</span></div>
+      <div><b id="pSpd">0 km/h</b><span>VITESSE</span></div>
+      <div><b id="pBest">0</b><span>RECORD</span></div>
+    </div>
+    <div class="best" id="pMap">SNOWPARK PRO</div>
+    <div class="opts" style="grid-template-columns:repeat(3,1fr);margin:10px 0 4px">
+      <button id="bPauseSound" class="opt"><small>SON</small><span id="lPSound">ON</span></button>
+      <button id="bPauseAmb" class="opt"><small>AMBIANCE</small><span id="lPAmb">JOUR</span></button>
+      <button id="bPauseCam" class="opt"><small>CAMÉRA</small><span id="lPCam">POURSUITE</span></button>
+    </div>
     <button id="bResume" class="btn">REPRENDRE</button>
     <button id="bQuit" class="btn alt">RECOMMENCER</button>
     <button id="bPauseTouch" class="btn alt">CONTRÔLES TACTILES</button>
@@ -322,8 +334,8 @@ const MAPS = [
   },
   {
     id: 'slopestyle',
-    name: 'SLOPESTYLE CUP',
-    sub: 'Piste étroite et symétrique : tables jumelées, kicker -> rail, rails XL et fins',
+    name: 'VILLAGE STREET',
+    sub: 'Maisons, balcons/toits bas skiables, tuyaux noirs au sol & gros kicks à gauche',
     hw: 19.5,
     hasFences: true,
     hasLift: true,
@@ -662,7 +674,7 @@ async function loadBlenderAssets() {
   const loadJSON = (url) => fetch(url).then((r) => r.json());
   const loadBIN = (url) => fetch(url).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); });
 
-  const [knMeta, rlMeta, frMeta, prMeta, knGlb, rlGlb, frGlb, prGlb, natGlb, masGlb, skiGlb, skiSlim, skiFree, skiJib, poleGlb, treeGlb, carsGlb, carsMeta, wingCanGlb, wingHarGlb, wingMeta, chamMeta, chamBuf] = await Promise.all([
+  const [knMeta, rlMeta, frMeta, prMeta, knGlb, rlGlb, frGlb, prGlb, natGlb, masGlb, skiGlb, skiSlim, skiFree, skiJib, skiBoard, poleGlb, treeGlb, carsGlb, carsMeta, wingCanGlb, wingHarGlb, wingMeta, chamMeta, chamBuf] = await Promise.all([
     loadJSON('assets_v10/jumps_meta.json'),
     loadJSON('assets_v10/rails_meta.json'),
     loadJSON('assets_v10/freeride_meta.json'),
@@ -677,6 +689,7 @@ async function loadBlenderAssets() {
     loadGLB('assets_v10/ski_slim.glb'),
     loadGLB('assets_v10/ski_free.glb'),
     loadGLB('assets_v10/ski_jib.glb'),
+    loadGLB('assets_v10/ski_board.glb').catch(() => null),
     loadGLB('assets_v6/pole_pro.glb'),
     loadGLB('assets_v7/trees.glb'),
     loadGLB('assets_v10/cars_pack.glb').catch(() => null),
@@ -725,7 +738,7 @@ async function loadBlenderAssets() {
     ASSETS.wing = wingCanGlb.scene;
   }
   ASSETS.skiProto = skiGlb.scene;
-  ASSETS.skiProtos = { park: skiGlb.scene, slim: skiSlim.scene, free: skiFree.scene, jib: skiJib.scene };
+  ASSETS.skiProtos = { park: skiGlb.scene, slim: skiSlim.scene, free: skiFree.scene, jib: skiJib.scene, board: skiBoard ? skiBoard.scene : skiGlb.scene };
   ASSETS.poleProto = poleGlb.scene;
   ASSETS.ready = true;
   initBlenderForest();
@@ -1362,6 +1375,7 @@ function buildBlenderCliffMesh(f) {
 // 3) Rail / Box / Wallride multi-matériaux sculpté dans Blender 5.3 -> épouse 1:1 la courbe de la pente !
 function buildBlenderRailMesh(r) {
   const g = new THREE.Group();
+  if (r.noMesh) return g;
   const srcObj = ASSETS.railsMeshes[r.id];
   if (srcObj) {
     const cl = srcObj.clone(true);
@@ -1404,6 +1418,24 @@ function buildChaletProp(f) {
   const door = mk(GEO.box, matC('#352112', 0.85), false); door.scale.set(1.05, 2.1, 0.12); door.position.set(0, 1.05, 3.42);
   g.add(deck, wall, roofL, roofR, chim, w1, w2, door);
   g.position.set(f.x, y - 0.55, -f.s); g.rotation.y = f.x < 0 ? 0.14 : -0.14;
+  return g;
+}
+
+// Chalet street bas avec rampe d'accès + balcon/toit bas enneigé skiable relié à un rail !
+function buildStreetChaletProp(f) {
+  const g = new THREE.Group(), snowRoofMat = matC('#f2f6fc', 0.72, 0.02), balMat = matC('#47301c', 0.9);
+  const sMid = f.s + f.rampL + f.roofL * 0.5, yMid = getTerrainHeight(f.x, -sMid);
+  const y0 = getTerrainHeight(f.x, -f.s), y1 = getTerrainHeight(f.x, -(f.s + f.rampL));
+  const wall = mk(GEO.box, timberMat, true); wall.scale.set(3.2, 2.2, f.roofL); wall.position.set(f.x + 1.2, yMid + f.roofH - 1.15, -sMid);
+  const roof = mk(GEO.box, snowRoofMat, true); roof.scale.set(3.1, 0.24, f.roofL + 0.6); roof.position.set(f.x, yMid + f.roofH - 0.12, -sMid);
+  const balc = mk(GEO.box, balMat, true); balc.scale.set(0.32, 0.35, f.roofL + 0.4); balc.position.set(f.x - 1.38, yMid + f.roofH - 0.1, -sMid);
+  const w1 = mk(GEO.box, winMat, false); w1.scale.set(0.14, 0.75, 1.3); w1.position.set(f.x - 0.42, yMid + f.roofH - 0.85, -sMid);
+  const rampLen = Math.hypot(f.rampL, (y1 + f.roofH) - y0);
+  const ramp = mk(GEO.box, snowRoofMat, true);
+  ramp.scale.set(2.6, 0.3, rampLen);
+  ramp.position.set(f.x, (y0 + y1 + f.roofH) * 0.5 - 0.15, -(f.s + f.rampL * 0.5));
+  ramp.rotation.x = Math.atan2((y1 + f.roofH) - y0, f.rampL);
+  g.add(wall, roof, balc, w1, ramp);
   return g;
 }
 
@@ -1679,6 +1711,7 @@ function syncParkMeshes() {
       else if (f.k === 'cannon') g = buildCannonProp(f);
       else if (f.k === 'rbarch') g = buildRedBullArch(f);
       else if (f.k === 'chalet') g = buildChaletProp(f);
+      else if (f.k === 'chalet_street') g = buildStreetChaletProp(f);
       else if (f.k === 'snowcat') g = buildSnowcatProp(f);
       else if (f.k === 'banners') g = buildBannersProp(f);
       else if (f.k === 'road') g = buildRoadProp(f);
@@ -3510,6 +3543,7 @@ function pill(s, x, y, bg, fg) {
 
 function hudBtns() {
   const r = 19, y = SAFE.t + 14 + r, x0 = W - SAFE.r - 14 - r, gap = 2 * r + 10;
+  if (W <= 768) return [{ id: 'pause', x: x0, y, r }];
   return [
     { id: 'pause', x: x0, y, r },
     { id: 'sound', x: x0 - gap, y, r },
@@ -3668,23 +3702,24 @@ function drawSpeedLines() {
 }
 
 function drawHUD() {
-  const st = GS.state;
+  const st = GS.state, mob = W <= 768;
   drawSpeedLines();
-  if (!(st === 'play' || st === 'crash') && figKey !== '') { figKey = ''; FIG.classList.remove('on'); }
+  if (mob || !(st === 'play' || st === 'crash')) { if (figKey !== '') { figKey = ''; FIG.classList.remove('on'); } }
   if (st === 'play' || st === 'crash' || st === 'pause') {
-    const l = 16 + SAFE.l, t = 12 + SAFE.t, sz = clam(Math.min(W, H) * 0.055, 26, 38);
+    const l = 16 + SAFE.l, t = 12 + SAFE.t, sz = mob ? 24 : clam(Math.min(W, H) * 0.055, 26, 38);
     txt(fmt(GS.score), l, t, sz, '#ffffff', 'left', 'top');
-    const kmh = R.mode === 'crash' ? 0 : Math.round(R.speed * 3.6);
-    txt(fmt(GS.dist) + (MAP_IDX === 4 ? ' / 4 000 m' : MAP_IDX === 5 ? ' / ' + fmt(steepFinish()) + ' m' : MAP_IDX === 3 ? ' / ' + fmt(slopeFinish()) + ' m' : ' m') + '   ' + kmh + ' km/h   ·   ' + curMap().name, l + 2, t + sz + 4, 13, '#dbeafe', 'left', 'top', 800, false, 3);
-    let px = l + 2, py = t + sz + 26;
-    if (GS.flow > 0) px += pill('FLOW ×' + (1 + GS.flow * 0.12).toFixed(1), px, py, '#ffd23f', '#141022') + 6;
-    if (R.isSwitch) px += pill('SWITCH', px, py, '#38bdf8', '#091426') + 6;
-    if (R.mode === 'ground' && R.tuck > 0.35) px += pill('TUCK AÉRO', px, py, '#5dffb0', '#091426') + 6;
-    if (GS.flow > 0 || R.isSwitch || (R.mode === 'ground' && R.tuck > 0.35)) py += 28;
-    txt('RECORD ' + fmt(Math.max(GS.best, GS.score)), l + 2, py, 11.5, 'rgba(219,234,254,0.85)', 'left', 'top', 800, false, 3);
+    if (!mob) {
+      const kmh = R.mode === 'crash' ? 0 : Math.round(R.speed * 3.6);
+      txt(fmt(GS.dist) + (MAP_IDX === 4 ? ' / 4 000 m' : MAP_IDX === 5 ? ' / ' + fmt(steepFinish()) + ' m' : MAP_IDX === 3 ? ' / ' + fmt(slopeFinish()) + ' m' : ' m') + '   ' + kmh + ' km/h   ·   ' + curMap().name, l + 2, t + sz + 4, 13, '#dbeafe', 'left', 'top', 800, false, 3);
+      let px = l + 2, py = t + sz + 26;
+      if (GS.flow > 0) px += pill('FLOW ×' + (1 + GS.flow * 0.12).toFixed(1), px, py, '#ffd23f', '#141022') + 6;
+      if (R.isSwitch) px += pill('SWITCH', px, py, '#38bdf8', '#091426') + 6;
+      if (R.mode === 'ground' && R.tuck > 0.35) px += pill('TUCK AÉRO', px, py, '#5dffb0', '#091426') + 6;
+      if (GS.flow > 0 || R.isSwitch || (R.mode === 'ground' && R.tuck > 0.35)) py += 28;
+      txt('RECORD ' + fmt(Math.max(GS.best, GS.score)), l + 2, py, 11.5, 'rgba(219,234,254,0.85)', 'left', 'top', 800, false, 3);
+    }
     if (st === 'play') drawHudButtons();
-    drawCombo();
-    drawAirAndRailGuides();
+    if (!mob) { drawCombo(); drawAirAndRailGuides(); }
   }
   for (const q of POPS) {
     if (q.t < 0) continue;
@@ -3694,7 +3729,7 @@ function drawHUD() {
     txt(q.s, q.x, q.y, q.size * sc, q.col, 'center', 'middle');
   }
   ctx.globalAlpha = 1;
-  if (st === 'play' && GS.hintT > 0 && GS.hint) {
+  if (!mob && st === 'play' && GS.hintT > 0 && GS.hint) {
     const fs = clam(W / 44, 12, 15.5);
     ctx.font = 'italic 800 ' + Math.round(fs) + 'px ' + FONT;
     const tw = Math.min(W - 44, ctx.measureText(GS.hint).width), y = H - SAFE.b - (PORTRAIT ? 66 : 46);
@@ -4059,7 +4094,16 @@ function gameOver() {
   SND.stop();
   if (TOUCH) { TOUCH.clearInputs(); TOUCH.updateVisibility(); }
 }
-function pauseGame() { if (GS.state !== 'play') return; GS.state = 'pause'; $('pause').classList.add('on'); SND.stop(); if (TOUCH) { TOUCH.clearInputs(); TOUCH.updateVisibility(); } }
+function syncPauseInfo() {
+  $('pDist').textContent = fmt(GS.dist) + ' m';
+  $('pSpd').textContent = Math.round(R.speed * 3.6) + ' km/h';
+  $('pBest').textContent = fmt(Math.max(GS.best, GS.score));
+  $('pMap').textContent = curMap().name;
+  $('lPSound').textContent = SND.muted ? 'OFF' : 'ON';
+  $('lPAmb').textContent = curAmb().name;
+  $('lPCam').textContent = CAM_NAMES[GS.camMode];
+}
+function pauseGame() { if (GS.state !== 'play') return; GS.state = 'pause'; syncPauseInfo(); $('pause').classList.add('on'); SND.stop(); if (TOUCH) { TOUCH.clearInputs(); TOUCH.updateVisibility(); } }
 function resumeGame() { if (GS.state !== 'pause') return; $('pause').classList.remove('on'); GS.state = 'play'; SND.init(); if (TOUCH) TOUCH.updateVisibility(); }
 
 window.addEventListener('keydown', (e) => {
@@ -4134,6 +4178,9 @@ $('bRestart').addEventListener('click', startGame);
 $('bMenu').addEventListener('click', () => { SND.click(); openMenu(); });
 $('bResume').addEventListener('click', () => { SND.click(); resumeGame(); });
 $('bQuit').addEventListener('click', startGame);
+$('bPauseSound').addEventListener('click', () => { SND.init(); SND.toggle(); SND.click(); syncPauseInfo(); });
+$('bPauseAmb').addEventListener('click', () => { SND.init(); SND.click(); cycleAmbiance(); syncPauseInfo(); });
+$('bPauseCam').addEventListener('click', () => { SND.init(); SND.click(); cycleCamera(); syncPauseInfo(); });
 $('bPauseMenu').addEventListener('click', () => { SND.click(); openMenu(); });
 TOUCH = createTouchControls({
   IN,

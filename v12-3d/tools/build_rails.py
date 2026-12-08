@@ -46,6 +46,9 @@ RAILS = [
     ('tube_xl', 'XL Black Tube', 'tube', 'PaintBlack', 0.46, False, False, [(0, 0.66), (28.0, 0.66)]),
     ('tube_down', 'Black Down Tube', 'tube', 'PaintBlack', 0.36, False, False, [(0, 0.98), (9.0, 0.98), (24.0, 0.40)]),
     ('tube_kink', 'Black Kink Tube', 'tube', 'PaintBlack', 0.32, False, False, [(0, 0.55), (8.0, 0.55), (12.0, 0.95), (18.0, 0.95), (25.0, 0.45)]),
+    # gros tuyaux ronds noirs posés directement au sol (sans pieds)
+    ('tube_ground', 'Ground Black Pipe', 'tube', 'PaintBlack', 0.46, False, True, [(0, 0.46), (24.0, 0.46)]),
+    ('tube_ground_kink', 'XL Ground Pipe', 'tube', 'PaintBlack', 0.56, False, True, [(0, 0.56), (9.0, 0.56), (14.5, 0.84), (24.0, 0.56)]),
     # quelques rails fins pour la variété
     ('round_down', 'Down Rail', 'tube', 'PaintViolet', 0.065, False, False, [(0, 0.98), (22.0, 0.42)]),
     ('flat_down', 'Flat-Down Rail', 'tube', 'PaintYellow', 0.07, False, False, [(0, 0.70), (8.0, 0.70), (21.0, 0.26)]),
@@ -168,23 +171,24 @@ def build_rail(spec):
                     a[1][0] * 0 + Vector((w * 0.18, 0, 0.001)) + (a[1][0] - Vector((w / 2 - 0.03, 0, 0))),
                     b[1][0] * 0 + Vector((w * 0.18, 0, 0.001)) + (b[1][0] - Vector((w / 2 - 0.03, 0, 0))),
                     b[0][0] * 0 + Vector((-w * 0.18, 0, 0.001)) + (b[0][0] - Vector((-w / 2 + 0.03, 0, 0)))], 'BoxSlick')
-    # supports
+    # supports (ignorés pour les gros tuyaux posés directement au sol)
     L = ss[-1]
-    n_sup = max(2, int(L / 2.8) + 1)
-    for i in range(n_sup):
-        s = L * (0.06 + 0.88 * i / (n_sup - 1))
-        h = ctrl_height(ctrl, s)
-        under = h - (0.34 if is_box else vw)
-        if is_box:
-            for sx in (-1, 1):
-                B.box((sx * (w / 2 - 0.09), s, under / 2 - 0.02), (0.07, 0.10, under + 0.0), 'RailLegs')
-            B.box((0, s, -0.08), (w + 0.34, 0.34, 0.14), 'RailLegs')
-        else:
-            foot = 0.2 + vw * 0.8
-            lr = max(0.04, vw * 0.16)
-            for sx in (-1, 1):
-                B.cyl((sx * foot, s, -0.16), (sx * vw * 0.2, s, under + vw * 0.6), lr, 'RailLegs')
-                B.box((sx * foot, s, -0.12), (0.22 + vw * 0.4, 0.22 + vw * 0.4, 0.12), 'RailLegs')
+    if not rid.startswith('tube_ground'):
+        n_sup = max(2, int(L / 2.8) + 1)
+        for i in range(n_sup):
+            s = L * (0.06 + 0.88 * i / (n_sup - 1))
+            h = ctrl_height(ctrl, s)
+            under = h - (0.34 if is_box else vw)
+            if is_box:
+                for sx in (-1, 1):
+                    B.box((sx * (w / 2 - 0.09), s, under / 2 - 0.02), (0.07, 0.10, under + 0.0), 'RailLegs')
+                B.box((0, s, -0.08), (w + 0.34, 0.34, 0.14), 'RailLegs')
+            else:
+                foot = 0.2 + vw * 0.8
+                lr = max(0.04, vw * 0.16)
+                for sx in (-1, 1):
+                    B.cyl((sx * foot, s, -0.16), (sx * vw * 0.2, s, under + vw * 0.6), lr, 'RailLegs')
+                    B.box((sx * foot, s, -0.12), (0.22 + vw * 0.4, 0.22 + vw * 0.4, 0.12), 'RailLegs')
     bm = B.bm
     bm.normal_update()
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)

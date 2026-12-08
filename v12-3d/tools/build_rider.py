@@ -305,8 +305,8 @@ def jacket():
 # ---------------------------------------------------------------- pantalon baggy
 def pants():
     c = Cloth()
-    P = [(0.800, 0.100, 0.096, 0.012), (0.86, 0.128, 0.118, 0.012), (0.93, 0.136, 0.116, 0.010),
-         (0.99, 0.128, 0.106, 0.008), (1.025, 0.116, 0.096, 0.008)]
+    P = [(0.800, 0.132, 0.122, 0.014), (0.86, 0.154, 0.142, 0.014), (0.93, 0.158, 0.136, 0.012),
+         (0.99, 0.144, 0.120, 0.010), (1.025, 0.126, 0.104, 0.008)]
     rings = []
     for k in range(17):
         z = 0.800 + (1.025 - 0.800) * k / 16
@@ -322,29 +322,29 @@ def pants():
         rings.append(ring)
     c.loft(rings, lambda p: 'PantsAccent' if p.z > 1.005 else 'Pants', cap_start=True)
 
-    # jambes : z, rayon, centre x, centre y
-    L = [(0.128, 0.086, 0.106, -0.006), (0.152, 0.112, 0.106, -0.008), (0.20, 0.126, 0.105, -0.006),
-         (0.28, 0.115, 0.103, -0.002), (0.40, 0.106, 0.100, 0.002), (0.52, 0.099, 0.096, 0.004),
-         (0.60, 0.095, 0.092, 0.002), (0.70, 0.099, 0.086, 0.008), (0.80, 0.105, 0.078, 0.012),
-         (0.88, 0.101, 0.068, 0.012), (0.93, 0.082, 0.064, 0.012)]
+    # jambes : z, rayon, centre x, centre y (très baggy retombant bas sur les chaussures)
+    L = [(0.092, 0.128, 0.106, -0.006), (0.128, 0.156, 0.106, -0.008), (0.20, 0.168, 0.105, -0.006),
+         (0.28, 0.158, 0.103, -0.002), (0.40, 0.148, 0.100, 0.002), (0.52, 0.140, 0.096, 0.004),
+         (0.60, 0.135, 0.092, 0.002), (0.70, 0.138, 0.086, 0.008), (0.80, 0.142, 0.078, 0.012),
+         (0.88, 0.132, 0.068, 0.012), (0.93, 0.106, 0.064, 0.012)]
     for sgn, side in ((1, 'Left'), (-1, 'Right')):
         rings = []
         K = 62
         for k in range(K + 1):
-            z = 0.128 + (0.93 - 0.128) * k / K
+            z = 0.092 + (0.93 - 0.092) * k / K
             r, cx, cy = prof(L, z)
             ring = []
             # V9 : u dans le même sens pour les deux jambes (le texte se lit droit sur chacune)
             for i in range(28):
                 t = 2 * math.pi * i / 28
-                stack = math.sin(z * 118 + 2.9 * math.sin(t * 2 + sgn)) * 0.0084 * (1 - ramp(z, 0.25, 0.37)) * ramp(z, 0.135, 0.165)
-                knee = math.sin(z * 112 + 3.0 * math.cos(t + sgn)) * 0.0062 * math.exp(-((z - 0.575) / 0.075) ** 2)
-                fold = stack + knee + wrinkle((sgn * cx + math.cos(t) * r, math.sin(t) * r, z), 0.0072)
-                co = (sgn * cx + (r + fold) * math.cos(t), cy + (r * 1.04 + fold) * math.sin(t), z)
+                stack = math.sin(z * 112 + 2.9 * math.sin(t * 2 + sgn)) * 0.0115 * (1 - ramp(z, 0.24, 0.38)) * ramp(z, 0.105, 0.145)
+                knee = math.sin(z * 112 + 3.0 * math.cos(t + sgn)) * 0.0075 * math.exp(-((z - 0.575) / 0.075) ** 2)
+                fold = stack + knee + wrinkle((sgn * cx + math.cos(t) * r, math.sin(t) * r, z), 0.009)
+                co = (sgn * cx + (r + fold) * math.cos(t), cy + (r * 1.06 + fold) * math.sin(t), z)
                 w = {side + 'Leg': 1 - ramp(z, 0.525, 0.64),
                      side + 'UpLeg': ramp(z, 0.525, 0.64) * (1 - 0.4 * ramp(z, 0.85, 0.93)),
                      'Hips': 0.4 * ramp(z, 0.85, 0.93)}
-                ring.append(c.vert(co, w, 1.0 + min(0.0, fold) * 21, ((t % (2 * math.pi)) / (2 * math.pi), (z - 0.128) / 0.8)))
+                ring.append(c.vert(co, w, 1.0 + min(0.0, fold) * 21, ((t % (2 * math.pi)) / (2 * math.pi), (z - 0.092) / 0.838)))
             rings.append(ring)
 
         def mat(p, sgn=sgn):
@@ -651,7 +651,8 @@ bpy.ops.object.select_all(action='DESELECT')
 for o in [arm] + list(head_parts.values()) + garments + headgear:
     o.select_set(True)
 bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, 'rider_v10.glb'), export_format='GLB', use_selection=True,
-                          export_yup=True, export_skins=True, export_animations=False, export_materials='EXPORT')
+                          export_yup=True, export_skins=True, export_animations=False, export_materials='EXPORT',
+                          export_draco_mesh_compression_enable=True, export_draco_mesh_compression_level=6)
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, 'blend', 'rider_v10.blend'))
 
 # ---------------------------------------------------------------- aperçus (combinaisons de tête + corps entier + position fléchie)

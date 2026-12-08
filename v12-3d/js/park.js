@@ -686,16 +686,16 @@ export const SLOPE_ARCH = 18.4;         // demi-largeur de l'arche d'arrivée
 const SLOPE_START = 40;
 const SLOPE_RUNOUT = 190;
 const SLOPE_SPECS = [
-  { name: 'RAILS · ENTRÉE', type: 'rails', rows: [[['round_down', -9.5], ['box_flat', 0], ['round_down', 9.5]], [['tube_xl', -6.2], ['tube_xl', 6.2]]] },
-  { name: 'TABLES JUMELÉES · GROS À GAUCHE', type: 'pair', a: { id: 'table_l', x: -8.4 }, b: { id: 'kick_m', x: 6.9 } },
-  { name: 'KICKER → RAIL · S', type: 'k2r', lanes: [{ id: 'kick_s', x: -7.4, rail: 'tube_fat' }, { id: 'kick_s', x: 7.4, rail: 'box_kink' }] },
-  { name: 'RAILS · TECHNIQUE', type: 'rails', rows: [[['flat_down', -10.4], ['tube_fat', -3.4], ['tube_fat', 3.4], ['flat_down', 10.4]], [['rainbow', -8.2], ['box_step', 0], ['rainbow', 8.2]]] },
-  { name: 'TABLES JUMELÉES · GROS À DROITE', type: 'pair', a: { id: 'table_l', x: 8.4 }, b: { id: 'kick_m', x: -6.9 } },
-  { name: 'TABLE À RAILS', type: 'deck', key: 'deckB' },
-  { name: 'KICKER → RAIL · M', type: 'k2r', lanes: [{ id: 'kick_m', x: -7.0, rail: 'tube_xl' }, { id: 'kick_m', x: 7.0, rail: 'round_down' }] },
-  { name: 'RAILS · FINALE', type: 'rails', rows: [[['square_kink', -10], ['tube_xl', 0], ['square_kink', 10]], [['double_kink', -8], ['box_flat', 0], ['double_kink', 8]]] },
-  { name: 'GROS KICKS JUMELÉS', type: 'pair', a: { id: 'kick_l', x: -8.0 }, b: { id: 'kick_s', x: 6.6 } },
-  { name: 'FINALE XL', type: 'single', a: { id: 'table_xl', x: 0 } },
+  { name: 'VILLAGE · ENTRÉE STREET', type: 'rails', rows: [[['tube_xl', -9.2], ['box_flat', 0], ['tube_ground', 9.2]], [['round_down', -6.8], ['tube_ground_kink', 7.2]]] },
+  { name: 'KICK GAUCHE · TOIT & TUYAU DROITE', type: 'split', kick: { id: 'table_l', x: -8.4 }, pipe: { id: 'tube_ground', x: 5.8 }, roofX: 12.8 },
+  { name: 'KICKER → RAIL · VILLAGE', type: 'k2r', lanes: [{ id: 'kick_m', x: -7.6, rail: 'tube_xl' }, { id: 'kick_s', x: 7.4, rail: 'tube_ground_kink' }] },
+  { name: 'STREET · KICK GAUCHE & BALCONS DROITE', type: 'split', kick: { id: 'kick_l', x: -8.2 }, pipe: { id: 'tube_ground_kink', x: 5.2 }, roofX: 12.6 },
+  { name: 'TABLE À RAILS · STREET', type: 'deck', key: 'deckB' },
+  { name: 'KICKER → RAIL · M', type: 'k2r', lanes: [{ id: 'kick_m', x: -7.4, rail: 'tube_fat' }, { id: 'kick_m', x: 7.4, rail: 'tube_down' }] },
+  { name: 'RAILS · PLACE DU VILLAGE', type: 'rails', rows: [[['square_kink', -9.8], ['tube_xl', 0], ['tube_ground', 9.8]], [['double_kink', -8.0], ['box_flat', 0], ['tube_ground_kink', 8.0]]] },
+  { name: 'VILLAGE · GROS KICKS & TUYAUX NOIRS', type: 'split', kick: { id: 'table_l', x: -8.4 }, pipe: { id: 'tube_ground', x: 5.6 }, roofX: 12.8 },
+  { name: 'STREET · RAILS DU BAS', type: 'rails', rows: [[['rainbow', -9.2], ['tube_fat', 0], ['tube_ground', 9.2]], [['flat_down', -7.5], ['tube_xl', 7.5]]] },
+  { name: 'FINALE XL', type: 'single', a: { id: 'table_l', x: 0 } },
   { name: 'ARRIVÉE', type: 'finish' },
 ];
 
@@ -738,6 +738,33 @@ export function addRailOnSurface(cx, s0, railId) {
   return s0 + L;
 }
 
+// Chalet street avec rampe d'accès + balcon/toit bas skiable (1,25 m) relié à un rail de sortie !
+function addStreetRoofLine(live, cx, s0) {
+  const roofH = 1.25, rampL = 6.0, roofL = 12.0;
+  if (live) {
+    PARK.props.push({ k: 'chalet_street', x: cx, s: s0, s1: s0 + rampL + roofL + 26, roofH, rampL, roofL });
+    const pts = [];
+    for (let i = 0; i <= 18; i++) {
+      const d = i, h = d < rampL ? roofH * smooth(d / rampL) : roofH;
+      const ss = s0 + d;
+      pts.push({ x: cx, y: getTerrainHeight(cx, -ss) + h, z: -ss, s: ss });
+    }
+    const segs = [];
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i], b = pts[i + 1];
+      const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, len = Math.hypot(dx, dy, dz);
+      segs.push({ a, b, len, ux: dx / len, uy: dy / len, uz: dz / len, pitch: Math.atan2(dy, Math.hypot(dx, dz)) });
+    }
+    PARK.rails.push({
+      k: 'rail', id: 'street_roof', label: 'Toit & Balcon', isBox: true, rideOn: true,
+      cannon: false, isWall: false, noMesh: true, w: 2.6, cx, s0: pts[0].s, sRef0: s0, s1: pts[pts.length - 1].s,
+      lift: 0, pts, segs,
+    });
+    addBlenderRail(cx, s0 + rampL + roofL - 0.5, 'tube_down');
+  }
+  return s0 + rampL + roofL + 24;
+}
+
 // Construit (live = true) ou mesure (live = false) une section. Retourne la fin de la section.
 function slopeBuild(sp, sStart, live) {
   const J = META.jumps;
@@ -755,9 +782,25 @@ function slopeBuild(sp, sStart, live) {
     if (live) { PARK.gates.push({ kind: 'rails', s0: sStart - 4, s1: end, cap: RAIL_SPEED_CAP }); PARK.props.push({ k: 'banners', s: sStart + 2, s1: sStart + 46 }); }
     return end + 16;
   }
+  if (sp.type === 'split') {
+    const jm = J[sp.kick.id];
+    const Sk = sStart + jm.lead + jm.sKnuck;
+    const k = slopeKick(live, sp.kick.x, Sk - jm.sKnuck, sp.kick.id);
+    slopeGate(live, k, sp.kick.id, sp.kick.x);
+    const pipeMeta = (META.rails || []).find((q) => q.id === sp.pipe.id);
+    const pS = sStart + 16;
+    const pEnd = live ? addBlenderRail(sp.pipe.x, pS, sp.pipe.id) : pS + (pipeMeta ? pipeMeta.ctrl[pipeMeta.ctrl.length - 1][0] : 24);
+    const rEnd = addStreetRoofLine(live, sp.roofX, pS + 6);
+    if (live) {
+      PARK.gates.push({ kind: 'rails', s0: pS - 4, s1: Math.max(pEnd, rEnd), cap: RAIL_SPEED_CAP, xLo: 2.0, xHi: SLOPE_HW });
+      PARK.props.push({ k: 'banners', s: sStart + 8, s1: Sk - 30 });
+    }
+    return Math.max(k.sEnd, pEnd, rEnd) + 14;
+  }
   if (sp.type === 'pair' || sp.type === 'single') {
     const items = sp.type === 'pair' ? [sp.a, sp.b] : [sp.a];
-    const Sk = Math.max(...items.map((it) => sStart + J[it.id].lead + J[it.id].sKnuck));      // knuckle COMMUN : même abscisse pour les deux lignes
+    const extra = 0;
+    const Sk = Math.max(...items.map((it) => sStart + extra + J[it.id].lead + J[it.id].sKnuck));      // knuckle COMMUN : même abscisse pour les deux lignes
     let end = sStart;
     for (const it of items) {
       const k = slopeKick(live, it.x, Sk - J[it.id].sKnuck, it.id);
@@ -992,10 +1035,13 @@ function generateZone() {
     const sec = slopePlan().secs[zIdx];
     if (!sec) { PARK.genS = 1e9; return; }
     slopeBuild(sec.spec, sec.s0, true);
-    const side = zIdx % 2 ? 1 : -1;
-    if (sec.type !== 'finish' && zIdx % 3 === 1) PARK.props.push({ k: 'chalet', x: side * 25.0, s: sec.s0 + 20, s1: sec.s0 + 80 });
-    if (sec.type !== 'finish' && zIdx % 3 === 2) PARK.props.push({ k: 'snowcat', x: side * 24.0, s: sec.s0 + 30, s1: sec.s0 + 80 });
-    if (sec.type !== 'finish' && zIdx % 2 === 0) PARK.props.push({ k: 'cannon', x: -side * 21.6, s: sec.s0 + 14, s1: sec.s0 + 90 });
+    if (sec.type !== 'finish') {
+      // Village street enneigé : chalets des deux côtés de la piste
+      PARK.props.push({ k: 'chalet', x: -23.6, s: sec.s0 + 18, s1: sec.s0 + 95 });
+      PARK.props.push({ k: 'chalet', x: 23.6, s: sec.s0 + 34, s1: sec.s0 + 110 });
+      if (zIdx % 2 === 1) PARK.props.push({ k: 'chalet', x: -24.2, s: sec.s0 + 58, s1: sec.s0 + 130 });
+      if (zIdx % 3 === 2) PARK.props.push({ k: 'snowcat', x: -22.2, s: sec.s0 + 42, s1: sec.s0 + 90 });
+    }
     PARK.genS = sec.s1;
     PARK.dirty = true;
     return;

@@ -179,6 +179,7 @@ html,body{position:fixed;inset:0;width:100%;height:100%;overflow:hidden;backgrou
 
     <button id="bPlay" class="btn">LANCER LA DESCENTE</button>
     <button id="bCust" class="btn alt">PERSONNALISER LA TENUE</button>
+    <button id="bTouchEdit" class="btn alt">CONTRÔLES TACTILES (TÉLÉPHONE)</button>
     <div class="best">Record (<span id="mMapName">SNOWPARK PRO</span>) : <span id="mBest">0</span></div>
   </div>
 </div>
@@ -205,6 +206,7 @@ html,body{position:fixed;inset:0;width:100%;height:100%;overflow:hidden;backgrou
     <div class="t2 w">PAUSE</div>
     <button id="bResume" class="btn">REPRENDRE</button>
     <button id="bQuit" class="btn alt">RECOMMENCER</button>
+    <button id="bPauseTouch" class="btn alt">CONTRÔLES TACTILES</button>
     <button id="bPauseMenu" class="btn alt">CHANGER DE PISTE / MENU</button>
   </div>
 </div>
@@ -250,6 +252,7 @@ import { PRESETS, makeOutfit } from './js/outfit.js';
 import { createCustomizer } from './js/customizer.js';
 import { createRider, STYLE_NAMES } from './js/rider.js';
 import { resetTricks, stepTricks, primeTricks, trickQuat, landingError, landingVerdict, trickTotals, setDifficulty, DIFFICULTY } from './js/tricks.js';
+import { createTouchControls } from './js/touch.js';
 (() => {
 'use strict';
 
@@ -2353,7 +2356,7 @@ const IN = {
   steer: 0, pitch: 0, jumpHeld: false, jumpPressed: false, jumpReleased: false,
   shifty: false, grabId: null, leftTap: false, rightTap: false,
   arrows: { l: false, r: false, u: false, d: false },
-  ptrs: new Map(), touchSteer: 0, touchPitch: 0, touchGrab: null,
+  ptrs: new Map(), touchSteer: 0, touchPitch: 0, touchGrab: null, touchJumpHeld: false,
 };
 function clearOneShots() {
   IN.jumpPressed = false; IN.jumpReleased = false; IN.leftTap = false; IN.rightTap = false;
@@ -2362,10 +2365,11 @@ function clearOneShots() {
 // Mémoire des flèches : une flèche pressée juste avant le décollage lance la figure dès l'envol.
 const ARROW_CODE = { ArrowLeft: 'l', ArrowRight: 'r', ArrowUp: 'u', ArrowDown: 'd' };
 const ARROW_LOG = { l: { down: 0, up: 0 }, r: { down: 0, up: 0 }, u: { down: 0, up: 0 }, d: { down: 0, up: 0 } };
+let TOUCH = null;
 function recentArrows() {
   const now = performance.now(), out = [];
   for (const [code, k] of Object.entries(ARROW_CODE)) {
-    const e = ARROW_LOG[k], held = !!K[code];
+    const e = ARROW_LOG[k], held = !!K[code] || !!(TOUCH && TOUCH.arrows[k]);
     if (held) out.push({ k, age: e.down ? Math.min(0.35, (now - e.down) / 1000) : 0.25, held: true });
     else if (e.down && now - e.down < 350 && e.up >= e.down) out.push({ k, age: (now - e.down) / 1000, held: false });
   }
@@ -2383,15 +2387,17 @@ function readInputs() {
   A.l = !!K.ArrowLeft; A.r = !!K.ArrowRight; A.u = !!K.ArrowUp; A.d = !!K.ArrowDown;
 
   if (R.mode === 'air' || R.mode === 'rail') {
-    // tactile : en l'air (et sur un rail : pivot V11), le doigt joue le rôle des flèches
-    A.l = A.l || IN.touchSteer < -0.45; A.r = A.r || IN.touchSteer > 0.45;
-    A.u = A.u || IN.touchPitch < -0.45; A.d = A.d || IN.touchPitch > 0.45;
+    // tactile : en l'air (et sur un rail : pivot V11), la roue gauche joue le rôle des flèches
+    A.l = A.l || !!(TOUCH && TOUCH.arrows.l) || IN.touchSteer < -0.45;
+    A.r = A.r || !!(TOUCH && TOUCH.arrows.r) || IN.touchSteer > 0.45;
+    A.u = A.u || !!(TOUCH && TOUCH.arrows.u) || IN.touchPitch < -0.45;
+    A.d = A.d || !!(TOUCH && TOUCH.arrows.d) || IN.touchPitch > 0.45;
   } else {
     if (Math.abs(IN.touchSteer) > 0.08) st = clam(IN.touchSteer, -1, 1);
     if (Math.abs(IN.touchPitch) > 0.08) pt = clam(IN.touchPitch, -1, 1);
   }
   IN.steer = st; IN.pitch = pt;
-  IN.jumpHeld = !!K.Space;
+  IN.jumpHeld = !!K.Space || !!IN.touchJumpHeld;
   IN.shifty = !!(K.ShiftLeft || K.ShiftRight || K.KeyB || K.Digit8);
 
   let gr = IN.touchGrab;
@@ -4027,6 +4033,7 @@ function startGame() {
   SND.init(); SND.click();
   for (const id of ['menu', 'over', 'pause']) $(id).classList.remove('on');
   restart();
+  if (TOUCH) { TOUCH.clearInputs(); TOUCH.updateVisibility(); }
 }
 function openMenu() {
   SND.stop(); crashStop();
@@ -4037,6 +4044,7 @@ function openMenu() {
   $('mMapName').textContent = curMap().name;
   parkReset(); worldReset(); resetRider();
   updateCamera(1 / 60, true);
+  if (TOUCH) { TOUCH.clearInputs(); TOUCH.updateVisibility(); }
 }
 function gameOver() {
   GS.state = 'over';
@@ -4049,11 +4057,13 @@ function gameOver() {
   $('oCombo').textContent = fmt(GS.bestCombo); $('oBest').textContent = fmt(GS.best);
   $('mBest').textContent = fmt(GS.best); $('over').classList.add('on');
   SND.stop();
+  if (TOUCH) { TOUCH.clearInputs(); TOUCH.updateVisibility(); }
 }
-function pauseGame() { if (GS.state !== 'play') return; GS.state = 'pause'; $('pause').classList.add('on'); SND.stop(); }
-function resumeGame() { if (GS.state !== 'pause') return; $('pause').classList.remove('on'); GS.state = 'play'; SND.init(); }
+function pauseGame() { if (GS.state !== 'play') return; GS.state = 'pause'; $('pause').classList.add('on'); SND.stop(); if (TOUCH) { TOUCH.clearInputs(); TOUCH.updateVisibility(); } }
+function resumeGame() { if (GS.state !== 'pause') return; $('pause').classList.remove('on'); GS.state = 'play'; SND.init(); if (TOUCH) TOUCH.updateVisibility(); }
 
 window.addEventListener('keydown', (e) => {
+  if (TOUCH && TOUCH.isEditing) { if (e.code === 'Escape') TOUCH.closeEditor(); return; }
   if (CUST.isOpen) { if (e.code === 'Escape') CUST.close(); return; }     // menu de tenue ouvert : le jeu ne réagit pas aux touches
   if (e.repeat) return;
   const code = e.code;
@@ -4098,40 +4108,17 @@ cvs.addEventListener('pointerdown', (e) => {
     if (e.button === 0) K.Mouse0 = true; else if (e.button === 2) K.Mouse2 = true;
     return;
   }
-  IN.ptrs.set(e.pointerId, { sx: e.clientX, sy: e.clientY, x: e.clientX, y: e.clientY, t0: performance.now(), swiped: false });
+  // Les contrôles tactiles dédiés (#touchUI) gèrent la roue gauche, le bouton POP et les grabs.
 }, { passive: false });
 
 cvs.addEventListener('pointermove', (e) => {
   if (CV.on) { if (CV.drag) { CV.a -= (e.clientX - CV.lx) * 0.012; CV.lx = e.clientX; } return; }
-  const p = IN.ptrs.get(e.pointerId); if (!p) return;
-  e.preventDefault(); p.x = e.clientX; p.y = e.clientY;
-  const dx = p.x - p.sx, dy = p.y - p.sy;
-  if (R.mode === 'ground') {
-    IN.touchSteer = clam(dx / Math.max(60, W * 0.16), -1, 1);
-    IN.touchPitch = clam(dy / Math.max(70, H * 0.18), -1, 1);
-  } else if (R.mode === 'air') {
-    if (!p.swiped && Math.hypot(dx, dy) > 38 && performance.now() - p.t0 < 240) {
-      p.swiped = true;
-      IN.touchGrab = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'nose' : 'tail') : (dy > 0 ? 'mute' : 'japan');
-    } else if (!p.swiped) {
-      IN.touchSteer = clam(dx / 55, -1, 1); IN.touchPitch = clam(dy / 55, -1, 1);
-    }
-  } else if (R.mode === 'rail' && !p.swiped && Math.hypot(dx, dy) > 34) {
-    p.swiped = true;
-    if (Math.abs(dx) > Math.abs(dy)) { if (dx > 0) IN.rightTap = true; else IN.leftTap = true; }
-    else IN.touchPitch = dy < 0 ? -1 : 1;
-  }
 }, { passive: false });
 
 cvs.addEventListener('wheel', (e) => { if (CV.on) { CV.zoom = clam(CV.zoom + e.deltaY * 0.002, 1.6, 5.0); e.preventDefault(); } }, { passive: false });
 function endPtr(e) {
   if (CV.on) { CV.drag = false; return; }
   if (e.pointerType === 'mouse') { K.Mouse0 = false; K.Mouse2 = false; return; }
-  const p = IN.ptrs.get(e.pointerId); if (!p) return;
-  IN.ptrs.delete(e.pointerId);
-  const moved = Math.hypot(p.x - p.sx, p.y - p.sy);
-  if (moved < 24 && performance.now() - p.t0 < 280) { IN.jumpPressed = true; IN.jumpReleased = true; }
-  if (IN.ptrs.size === 0) { IN.touchSteer = 0; IN.touchPitch = 0; IN.touchGrab = null; }
 }
 cvs.addEventListener('pointerup', endPtr);
 cvs.addEventListener('pointercancel', endPtr);
@@ -4148,6 +4135,27 @@ $('bMenu').addEventListener('click', () => { SND.click(); openMenu(); });
 $('bResume').addEventListener('click', () => { SND.click(); resumeGame(); });
 $('bQuit').addEventListener('click', startGame);
 $('bPauseMenu').addEventListener('click', () => { SND.click(); openMenu(); });
+TOUCH = createTouchControls({
+  IN,
+  ARROW_LOG,
+  isPlaying: () => GS.state === 'play',
+  onEdgeTap: (k) => {
+    if (R.mode === 'rail') {
+      if (k === 'l') IN.leftTap = true;
+      else if (k === 'r') IN.rightTap = true;
+    }
+  },
+});
+$('bTouchEdit').addEventListener('click', () => {
+  SND.init(); SND.click();
+  $('menu').classList.remove('on');
+  TOUCH.openEditor(() => $('menu').classList.add('on'));
+});
+$('bPauseTouch').addEventListener('click', () => {
+  SND.init(); SND.click();
+  $('pause').classList.remove('on');
+  TOUCH.openEditor(() => $('pause').classList.add('on'));
+});
 $('bAmb').addEventListener('click', () => { SND.init(); SND.click(); cycleAmbiance(); });
 $('bDiff').addEventListener('click', () => { SND.init(); SND.click(); cycleDifficulty(); });
 $('bOut').addEventListener('click', () => { SND.init(); SND.click(); cycleSkis(); });

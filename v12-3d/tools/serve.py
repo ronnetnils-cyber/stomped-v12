@@ -1,11 +1,10 @@
-"""Mini-serveur local de Stomped : écoute uniquement sur ce PC (127.0.0.1).
-
-Il force le bon type des fichiers .js (Windows peut les annoncer comme du texte,
-et le navigateur refuse alors de charger les modules) et désactive le cache.
+"""Mini-serveur local de Stomped : écoute sur 127.0.0.1 par défaut,
+ou sur l'interface privée WireGuard / LAN si --wg / --lan / IP est passé.
 """
 import functools
 import http.server
 import os
+import socket
 import sys
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
@@ -21,9 +20,26 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         super().end_headers()
 
 
+def find_wg_ip():
+    try:
+        for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
+            ip = info[4][0]
+            if ip.startswith('10.99.'):
+                return ip
+    except OSError:
+        pass
+    return '10.99.0.195'
+
+
 if __name__ == '__main__':
-    port = int(sys.argv[1]) if len(sys.argv) > 1 else 8767
+    args = sys.argv[1:]
+    port = int(args[0]) if args and args[0].isdigit() else 8774
+    host = '127.0.0.1'
+    if '--wg' in args:
+        host = find_wg_ip()
+    elif len(args) > 1 and not args[1].startswith('--'):
+        host = args[1]
     handler = functools.partial(Handler, directory=ROOT)
-    with http.server.ThreadingHTTPServer(('127.0.0.1', port), handler) as srv:
-        print('Stomped : http://127.0.0.1:%d/v12-3d/' % port)
+    with http.server.ThreadingHTTPServer((host, port), handler) as srv:
+        print('Stomped : http://%s:%d/v12-3d/' % (host, port), flush=True)
         srv.serve_forever()

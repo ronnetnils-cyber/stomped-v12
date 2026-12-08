@@ -222,14 +222,14 @@ def torso_weights(x, y, z):
 
 def jacket():
     c = Cloth()
-    # z, demi-largeur, demi-profondeur, décalage y
-    P = [(0.815, 0.178, 0.140, 0.012), (0.845, 0.186, 0.147, 0.012), (0.90, 0.170, 0.135, 0.010),
-         (0.97, 0.150, 0.122, 0.008), (1.04, 0.146, 0.118, 0.006), (1.11, 0.153, 0.126, 0.004),
-         (1.19, 0.166, 0.134, 0.004), (1.255, 0.170, 0.126, 0.008), (1.295, 0.142, 0.110, 0.010),
-         (1.322, 0.092, 0.088, 0.010), (1.338, 0.066, 0.072, 0.010), (1.368, 0.064, 0.070, 0.006)]
-    N, zs = 40, []
+    # z, demi-largeur, demi-profondeur, décalage y (coupe ultra-baggy façon Burton)
+    P = [(0.740, 0.218, 0.172, 0.014), (0.785, 0.228, 0.180, 0.014), (0.86, 0.210, 0.166, 0.012),
+         (0.95, 0.186, 0.150, 0.010), (1.04, 0.178, 0.144, 0.008), (1.12, 0.184, 0.150, 0.006),
+         (1.20, 0.194, 0.156, 0.006), (1.26, 0.190, 0.142, 0.008), (1.298, 0.154, 0.118, 0.010),
+         (1.324, 0.098, 0.092, 0.010), (1.340, 0.070, 0.074, 0.010), (1.370, 0.066, 0.072, 0.006)]
+    N, zs = 56, []
     for a, b in zip(P, P[1:]):
-        steps = max(1, int((b[0] - a[0]) / 0.014 + 0.5))
+        steps = max(1, int((b[0] - a[0]) / 0.010 + 0.5))
         zs += [a[0] + (b[0] - a[0]) * i / steps for i in range(steps)]
     zs.append(P[-1][0])
     rings = []
@@ -239,49 +239,47 @@ def jacket():
         for i in range(N):
             t = 2 * math.pi * i / N
             ct, st = math.cos(t), math.sin(t)
-            # section « coussin » : plus carrée qu'une ellipse
-            x = a * math.copysign(abs(ct) ** 0.82, ct)
-            y = cy + b * math.copysign(abs(st) ** 0.86, st)
-            fold = (math.sin(z * 92 + 3.4 * math.sin(t * 3 + z * 7)) * 0.0027 * (1 - ramp(z, 1.16, 1.26))
-                    + math.sin(t * 7 + z * 19) * 0.0036 * (1 - ramp(z, 0.86, 1.02))
-                    + wrinkle((x, y, z), 0.0095, 17.0)) * (1 - ramp(z, 1.30, 1.33))
+            x = a * math.copysign(abs(ct) ** 0.88, ct)
+            y = cy + b * math.copysign(abs(st) ** 0.90, st)
+            fold = (math.sin(z * 85 + 3.4 * math.sin(t * 3 + z * 7)) * 0.0042 * (1 - ramp(z, 1.16, 1.26))
+                    + math.sin(t * 6 + z * 16) * 0.0065 * (1 - ramp(z, 0.82, 1.02))
+                    + wrinkle((x, y, z), 0.012, 15.0)) * (1 - ramp(z, 1.30, 1.33))
             d = Vector((ct, st, 0))
             co = Vector((x, y, z)) + d * fold
-            ring.append(c.vert(co, torso_weights(co.x, co.y, co.z), 1.0 + min(0.0, fold) * 28, (i / N, (z - 0.80) / 0.55)))
+            ring.append(c.vert(co, torso_weights(co.x, co.y, co.z), 1.0 + min(0.0, fold) * 26, (i / N, (z - 0.74) / 0.61)))
         rings.append(ring)
 
     def mat(p):
-        # V9 : tout le buste est peint dans UNE texture (modèles fidèles aux photos : blocs de couleur, dossard, fermetures…)
         if p.z > 1.325:
-            return 'JacketAccent'                                    # col
+            return 'JacketAccent'
         return 'JacketPanel'
     c.loft(rings, mat)
 
-    # manches larges, plis au coude et au poignet
-    S = [(0.060, 0.078, 0.092), (0.11, 0.084, 0.088), (0.17, 0.074, 0.076), (0.25, 0.066, 0.068),
-         (0.32, 0.063, 0.066), (0.345, 0.069, 0.073), (0.40, 0.061, 0.064), (0.46, 0.064, 0.069),
-         (0.505, 0.068, 0.073), (0.528, 0.047, 0.047), (0.548, 0.042, 0.042)]
+    # manches très amples (style Burton baggy), plis profonds au coude et au poignet
+    S = [(0.060, 0.102, 0.118), (0.11, 0.108, 0.114), (0.17, 0.096, 0.100), (0.25, 0.088, 0.092),
+         (0.32, 0.084, 0.088), (0.345, 0.092, 0.096), (0.40, 0.082, 0.086), (0.46, 0.086, 0.092),
+         (0.505, 0.088, 0.094), (0.528, 0.056, 0.056), (0.548, 0.046, 0.046)]
     for sgn, side in ((1, 'Left'), (-1, 'Right')):
         rings = []
-        K = 44
+        K = 56
         for k in range(K + 1):
             u = 0.060 + (0.548 - 0.060) * k / K
             ry, rz = prof(S, u)
-            droop = 0.016 * math.exp(-((u - 0.42) / 0.12) ** 2) + 0.01 * math.exp(-((u - 0.2) / 0.09) ** 2)
+            droop = 0.024 * math.exp(-((u - 0.42) / 0.13) ** 2) + 0.014 * math.exp(-((u - 0.2) / 0.10) ** 2)
             ring = []
-            for i in range(24):
-                t = 2 * math.pi * i / 24
-                fold = (math.sin(u * 170 + 2.6 * math.sin(t * 2 + 1)) * 0.0058 * math.exp(-((u - 0.345) / 0.05) ** 2)
-                        + math.sin(u * 200 + t * 2) * 0.005 * math.exp(-((u - 0.49) / 0.04) ** 2)
-                        + wrinkle((u * sgn, math.cos(t) * 0.07, math.sin(t) * 0.07), 0.006))
+            for i in range(32):
+                t = 2 * math.pi * i / 32
+                fold = (math.sin(u * 155 + 2.6 * math.sin(t * 2 + 1)) * 0.0085 * math.exp(-((u - 0.345) / 0.055) ** 2)
+                        + math.sin(u * 185 + t * 2) * 0.0072 * math.exp(-((u - 0.49) / 0.045) ** 2)
+                        + wrinkle((u * sgn, math.cos(t) * 0.08, math.sin(t) * 0.08), 0.0085))
                 if u > 0.52:
                     fold *= 0.2
-                co = (sgn * u, 0.006 + (ry + fold) * math.cos(t), 1.272 - droop * (0.6 - 0.4 * math.sin(t)) + (rz + fold) * math.sin(t))
+                co = (sgn * u, 0.006 + (ry + fold) * math.cos(t), 1.268 - droop * (0.6 - 0.4 * math.sin(t)) + (rz + fold) * math.sin(t))
                 w = {'Spine2': 0.55 * (1 - ramp(u, 0.065, 0.12)),
                      side + 'Shoulder': 0.45 * (1 - ramp(u, 0.065, 0.12)),
                      side + 'Arm': ramp(u, 0.065, 0.135) * (1 - ramp(u, 0.30, 0.39)),
                      side + 'ForeArm': ramp(u, 0.30, 0.39)}
-                ring.append(c.vert(co, w, 1.0 + min(0.0, fold) * 24, (i / 24, 1.0 - k / K)))
+                ring.append(c.vert(co, w, 1.0 + min(0.0, fold) * 24, (i / 32, 1.0 - k / K)))
             rings.append(ring)
         c.loft(rings, lambda p: 'JacketSleeve')
 
@@ -322,29 +320,29 @@ def pants():
         rings.append(ring)
     c.loft(rings, lambda p: 'PantsAccent' if p.z > 1.005 else 'Pants', cap_start=True)
 
-    # jambes : z, rayon, centre x, centre y (très baggy retombant bas sur les chaussures)
-    L = [(0.092, 0.128, 0.106, -0.006), (0.128, 0.156, 0.106, -0.008), (0.20, 0.168, 0.105, -0.006),
-         (0.28, 0.158, 0.103, -0.002), (0.40, 0.148, 0.100, 0.002), (0.52, 0.140, 0.096, 0.004),
-         (0.60, 0.135, 0.092, 0.002), (0.70, 0.138, 0.086, 0.008), (0.80, 0.142, 0.078, 0.012),
-         (0.88, 0.132, 0.068, 0.012), (0.93, 0.106, 0.064, 0.012)]
+    # jambes : z, rayon, centre x, centre y (extra baggy Burton retombant généreusement sur les chaussures)
+    L = [(0.082, 0.148, 0.108, -0.006), (0.125, 0.184, 0.108, -0.008), (0.20, 0.194, 0.107, -0.006),
+         (0.28, 0.182, 0.105, -0.002), (0.40, 0.170, 0.102, 0.002), (0.52, 0.160, 0.098, 0.004),
+         (0.60, 0.154, 0.094, 0.002), (0.70, 0.156, 0.088, 0.008), (0.80, 0.158, 0.080, 0.012),
+         (0.88, 0.144, 0.070, 0.012), (0.93, 0.114, 0.064, 0.012)]
     for sgn, side in ((1, 'Left'), (-1, 'Right')):
         rings = []
-        K = 62
+        K = 76
         for k in range(K + 1):
-            z = 0.092 + (0.93 - 0.092) * k / K
+            z = 0.082 + (0.93 - 0.082) * k / K
             r, cx, cy = prof(L, z)
             ring = []
             # V9 : u dans le même sens pour les deux jambes (le texte se lit droit sur chacune)
-            for i in range(28):
-                t = 2 * math.pi * i / 28
-                stack = math.sin(z * 112 + 2.9 * math.sin(t * 2 + sgn)) * 0.0115 * (1 - ramp(z, 0.24, 0.38)) * ramp(z, 0.105, 0.145)
-                knee = math.sin(z * 112 + 3.0 * math.cos(t + sgn)) * 0.0075 * math.exp(-((z - 0.575) / 0.075) ** 2)
-                fold = stack + knee + wrinkle((sgn * cx + math.cos(t) * r, math.sin(t) * r, z), 0.009)
-                co = (sgn * cx + (r + fold) * math.cos(t), cy + (r * 1.06 + fold) * math.sin(t), z)
+            for i in range(40):
+                t = 2 * math.pi * i / 40
+                stack = math.sin(z * 106 + 2.9 * math.sin(t * 2 + sgn)) * 0.0145 * (1 - ramp(z, 0.24, 0.39)) * ramp(z, 0.095, 0.140)
+                knee = math.sin(z * 108 + 3.0 * math.cos(t + sgn)) * 0.0092 * math.exp(-((z - 0.575) / 0.080) ** 2)
+                fold = stack + knee + wrinkle((sgn * cx + math.cos(t) * r, math.sin(t) * r, z), 0.011)
+                co = (sgn * cx + (r + fold) * math.cos(t), cy + (r * 1.07 + fold) * math.sin(t), z)
                 w = {side + 'Leg': 1 - ramp(z, 0.525, 0.64),
                      side + 'UpLeg': ramp(z, 0.525, 0.64) * (1 - 0.4 * ramp(z, 0.85, 0.93)),
                      'Hips': 0.4 * ramp(z, 0.85, 0.93)}
-                ring.append(c.vert(co, w, 1.0 + min(0.0, fold) * 21, ((t % (2 * math.pi)) / (2 * math.pi), (z - 0.092) / 0.838)))
+                ring.append(c.vert(co, w, 1.0 + min(0.0, fold) * 21, ((t % (2 * math.pi)) / (2 * math.pi), (z - 0.082) / 0.848)))
             rings.append(ring)
 
         def mat(p, sgn=sgn):
@@ -642,7 +640,17 @@ def goggles(up):
 
 headgear = [helmet()] + list(beanie()) + [goggles(False), goggles(True)]
 garments = [jacket(), pants(), mitts(), boots()]
+# Subdivision lissée (4x plus de faces fines, zéro aspect carré/robot) sur tous les vêtements et coiffes
 for g in garments + headgear:
+    bpy.ops.object.select_all(action='DESELECT')
+    g.select_set(True)
+    bpy.context.view_layer.objects.active = g
+    sub = g.modifiers.new('Subsurf', 'SUBSURF')
+    sub.levels = 1
+    sub.render_levels = 1
+    bpy.ops.object.modifier_apply(modifier=sub.name)
+    for p in g.data.polygons:
+        p.use_smooth = True
     print('INFO %-8s sommets=%d faces=%d' % (g.name, len(g.data.vertices), len(g.data.polygons)))
 
 # ---------------------------------------------------------------- export

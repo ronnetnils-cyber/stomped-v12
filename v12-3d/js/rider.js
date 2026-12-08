@@ -125,14 +125,20 @@ function groundPose(p, R, c, time, ctx) {
   if (ctx.powder) { p.lp += 0.085; p.rp += 0.085; p.hipZ += 0.04; p.hly += 0.07; p.hry += 0.07; }
   const chatter = clam(R.speed / 26, 0, 1) * 0.014;
   p.lp += Math.sin(time * 24) * chatter; p.rp += Math.sin(time * 24 + 1.9) * chatter;
-  // Allure freestyle : stance large à vitesse, bras qui balancent, genoux qui jouent
+  // Allure freestyle fluide & détendue (style Burton, zéro côté robot rigide) : hanches, épaules et bras vivants
   const spd = clam(R.speed / 22, 0, 1), calm = (1 - R.tuck) * (1 - smooth(R.preload));
-  p.lx -= 0.022 * spd; p.rx += 0.022 * spd;
-  const flow = Math.sin(time * 3.4) * 0.06 * calm;
+  p.lx -= 0.028 * spd; p.rx += 0.028 * spd;
+  const flow = Math.sin(time * 3.1) * 0.11 * calm;
+  const sway = Math.sin(time * 1.85) * 0.055 * calm;
   p.hlz += flow; p.hrz -= flow;
-  p.hly += Math.sin(time * 2.7 + 1) * 0.035 * calm; p.hry += Math.sin(time * 2.2) * 0.035 * calm;
-  p.hipX += Math.sin(time * 1.9) * 0.02 * calm;
-  p.lr += Math.sin(time * 2.6) * 0.05 * calm; p.rr += Math.sin(time * 2.1 + 2) * 0.05 * calm;
+  p.hly += Math.sin(time * 2.6 + 1) * 0.065 * calm; p.hry += Math.sin(time * 2.15) * 0.065 * calm;
+  p.hlx -= 0.045 * calm; p.hrx += 0.045 * calm;
+  p.hipX += sway;
+  p.hipY += Math.sin(time * 3.7) * 0.018 * calm;
+  p.spR += -sway * 1.4;
+  p.spT += Math.sin(time * 1.85 + 0.6) * 0.09 * calm;
+  p.hdY -= Math.sin(time * 1.85 + 0.6) * 0.06 * calm;
+  p.lr += Math.sin(time * 2.5) * 0.07 * calm; p.rr += Math.sin(time * 2.0 + 2) * 0.07 * calm;
   // Réception réussie : bras grands ouverts, tête haute
   mix(p, { hipY: 0.94, spP: 0.10, spR: 0, spT: 0, hdP: -0.04, ...hands(-0.84, 1.14, -0.12, 0.84, 1.18, -0.12), poleOut: 1, poleBack: 0.2 }, c.flourishW);
 }
@@ -358,17 +364,26 @@ export function createRider({ scene, shadow, assets }) {
         .replace('#include <begin_vertex>', `#include <begin_vertex>
 {
   vec3 pm = position;
-  float legs = smoothstep(0.14, 0.30, pm.y) * (1.0 - smoothstep(0.72, 0.86, pm.y));
-  float body = smoothstep(0.80, 0.88, pm.y) * (1.0 - smoothstep(1.22, 1.32, pm.y));
-  float hem  = smoothstep(0.80, 0.85, pm.y) * (1.0 - smoothstep(0.92, 1.04, pm.y));
-  float fabric = legs * 0.8 + body + smoothstep(0.2, 0.45, abs(pm.x)) * (1.0 - smoothstep(0.46, 0.52, abs(pm.x)));
-  float spd = 9.0 + uClothWind * 0.65;
-  float wave = sin(pm.y * 23.0 - uClothTime * spd + pm.x * 15.0) * 0.62 + cos(pm.z * 27.0 + uClothTime * spd * 1.27 - pm.y * 12.0) * 0.38;
-  float amp = clamp(uClothWind * 0.00072, 0.0, 0.019) * fabric;
-  transformed += normalize(normal) * (wave * amp + hem * abs(uClothImpact) * 0.022);
-  transformed.y -= uClothImpact * (0.017 * body + 0.012 * legs);
-  transformed.z -= amp * 0.5 + hem * clamp(uClothWind * 0.0008, 0.0, 0.022);
+  float legs = smoothstep(0.08, 0.26, pm.y) * (1.0 - smoothstep(0.72, 0.88, pm.y));
+  float body = smoothstep(0.72, 0.84, pm.y) * (1.0 - smoothstep(1.22, 1.32, pm.y));
+  float hem  = smoothstep(0.72, 0.78, pm.y) * (1.0 - smoothstep(0.90, 1.05, pm.y));
+  float sleeves = smoothstep(0.16, 0.42, abs(pm.x)) * (1.0 - smoothstep(0.47, 0.54, abs(pm.x)));
+  float fabric = legs * 1.15 + body * 1.05 + hem * 0.85 + sleeves * 1.25;
+  float spd = 10.5 + uClothWind * 0.78;
+  float wave = sin(pm.y * 19.0 - uClothTime * spd + pm.x * 13.0) * 0.58 + cos(pm.z * 22.0 + uClothTime * spd * 1.23 - pm.y * 11.0) * 0.42;
+  float amp = clamp(0.006 + uClothWind * 0.00145, 0.006, 0.044) * fabric;
+  transformed += normalize(normal) * (wave * amp + (hem + legs * 0.55) * abs(uClothImpact) * 0.042);
+  transformed.y -= uClothImpact * (0.028 * body + 0.022 * legs);
+  transformed.z -= amp * 0.65 + (hem + legs * 0.45) * clamp(uClothWind * 0.0015, 0.0, 0.042);
 }`);
+      // Touche légèrement cartoon / Grand Mountain : léger rim-light lumineux et contraste doux
+      sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', `
+{
+  vec3 viewDir = normalize(vViewPosition);
+  float rim = pow(1.0 - clamp(abs(dot(normalize(normal), viewDir)), 0.0, 1.0), 2.6);
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, gl_FragColor.rgb * 1.06 + vec3(0.06, 0.08, 0.12), rim * 0.42);
+}
+#include <dithering_fragment>`);
       // V10 : le tissu ne traverse plus les skis (position groupée, grabs) : tout point à l'intérieur d'une capsule de ski est ramené à sa surface
       sh.vertexShader = sh.vertexShader.replace('#include <skinning_vertex>', `#include <skinning_vertex>
 if (uSkR > 0.0) {

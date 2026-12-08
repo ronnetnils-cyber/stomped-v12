@@ -367,15 +367,40 @@ if (uSkR > 0.0) {
     return mat;
   }
 
+  // V13 · Direction artistique semi-cartoon (Jibbers / Grand Mountain) : gradientMap 4 tons doux + contour/rim expressif
+  const toonGrad = (() => {
+    const d = new Uint8Array([92, 92, 108, 255, 154, 156, 168, 255, 214, 216, 224, 255, 255, 255, 255, 255]);
+    const t = new THREE.DataTexture(d, 4, 1, THREE.RGBAFormat);
+    t.minFilter = THREE.NearestFilter; t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true;
+    return t;
+  })();
+  function toonRim(mat, rimStr = 0.38, inkStr = 0.24) {
+    const prev = mat.onBeforeCompile;
+    mat.onBeforeCompile = (sh, r) => {
+      if (prev) prev(sh, r);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', `
+{
+  vec3 vDir = normalize(vViewPosition);
+  float ndv = clamp(abs(dot(normalize(normal), vDir)), 0.0, 1.0);
+  float rim = pow(1.0 - ndv, 2.5);
+  float ink = smoothstep(0.32, 0.08, ndv);
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, gl_FragColor.rgb * 0.42, ink * ${inkStr.toFixed(2)});
+  gl_FragColor.rgb += (gl_FragColor.rgb * 0.22 + vec3(0.08, 0.11, 0.16)) * rim * ${rimStr.toFixed(2)};
+}
+#include <dithering_fragment>`);
+    };
+    return mat;
+  }
+
   const RM = {
-    sk: flexShader(new THREE.MeshStandardMaterial({ roughness: 0.22, metalness: 0.16 })),
-    st: flexShader(new THREE.MeshStandardMaterial({ roughness: 0.26, metalness: 0.18 })),
+    sk: toonRim(flexShader(new THREE.MeshToonMaterial({ gradientMap: toonGrad })), 0.32, 0.20),
+    st: toonRim(flexShader(new THREE.MeshToonMaterial({ gradientMap: toonGrad })), 0.36, 0.18),
     edge: flexShader(new THREE.MeshStandardMaterial({ color: 0xdce6f4, roughness: 0.14, metalness: 0.96 })),
-    base: flexShader(new THREE.MeshStandardMaterial({ color: 0x0b0d12, roughness: 0.25, metalness: 0.06 })),
-    dark: new THREE.MeshStandardMaterial({ color: 0x141822, roughness: 0.42, metalness: 0.35 }),
+    base: flexShader(new THREE.MeshToonMaterial({ color: 0x0b0d12, gradientMap: toonGrad })),
+    dark: new THREE.MeshToonMaterial({ color: 0x161b26, gradientMap: toonGrad }),
     metal: new THREE.MeshStandardMaterial({ color: 0xc2ccd8, roughness: 0.20, metalness: 0.90 }),
-    bindAccent: new THREE.MeshStandardMaterial({ roughness: 0.30, metalness: 0.25 }),
-    po: new THREE.MeshStandardMaterial({ roughness: 0.22, metalness: 0.80 }),
+    bindAccent: toonRim(new THREE.MeshToonMaterial({ gradientMap: toonGrad }), 0.30, 0.18),
+    po: new THREE.MeshToonMaterial({ gradientMap: toonGrad }),
   };
   const GEAR = {};   // matériaux des vêtements, recolorés selon la tenue
 
@@ -484,17 +509,19 @@ if (uSkR > 0.0) {
       if (/^(Jacket|Pants)/.test(name) && !rig.clothMesh) rig.clothMesh = o;
       if (/^(Jacket|Pants|Gloves|Boot|Helmet|Beanie|Goggle)/.test(name)) {
         if (!GEAR[name]) {
-          const rough = /^Boot/.test(name) ? 0.40 : /^HelmetPad/.test(name) ? 0.80 : /^Helmet/.test(name) ? 0.32 : /^Beanie/.test(name) ? 0.95 : /^GoggleLens/.test(name) ? 0.08 : /^Goggle/.test(name) ? 0.45 : 0.80;
-          const metal = /^GoggleLens/.test(name) ? 0.88 : /^Goggle/.test(name) ? 0.2 : /^Helmet(Shell|Accent)/.test(name) ? 0.08 : 0.03;
-          GEAR[name] = new THREE.MeshStandardMaterial({
-            name, vertexColors: !!o.geometry.attributes.color, side: THREE.DoubleSide,
-            roughness: rough, metalness: metal, envMapIntensity: /^GoggleLens/.test(name) ? 1.5 : 0.7,
-          });
-          if (/^(Jacket|Pants)/.test(name)) clothShader(GEAR[name]);
+          if (/^GoggleLens/.test(name)) {
+            GEAR[name] = new THREE.MeshStandardMaterial({ name, roughness: 0.06, metalness: 0.92, envMapIntensity: 1.8 });
+          } else {
+            GEAR[name] = new THREE.MeshToonMaterial({
+              name, gradientMap: toonGrad, vertexColors: !!o.geometry.attributes.color, side: THREE.DoubleSide,
+            });
+            if (/^(Jacket|Pants)/.test(name)) clothShader(GEAR[name]);
+            toonRim(GEAR[name], /^Helmet/.test(name) ? 0.45 : 0.36, 0.26);
+          }
         }
         o.material = GEAR[name];
       } else {
-        o.material = new THREE.MeshStandardMaterial({ map: src.map || null, normalMap: src.normalMap || null, roughness: 0.70, metalness: 0.05, envMapIntensity: 0.78 });
+        o.material = toonRim(new THREE.MeshToonMaterial({ map: src.map || null, gradientMap: toonGrad }), 0.28, 0.22);
         if (src.map) src.map.anisotropy = 8;
       }
     });

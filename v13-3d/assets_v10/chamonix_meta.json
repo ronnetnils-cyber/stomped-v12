@@ -1,0 +1,207 @@
+{
+  "source": "IGN Géoplateforme — IGNF_LIDAR-HD_MNT_ELEVATION.ELEVATIONGRIDCOVERAGE.LAMB93 (LiDAR HD 20 cm)",
+  "crs": "EPSG:2154",
+  "startL93": [
+    1000180.0,
+    6538240.0
+  ],
+  "endL93": [
+    998180.0,
+    6541140.0
+  ],
+  "altStartNGF": 2628.64,
+  "altFinishNGF": 1313.04,
+  "dropTotal": 1315.6,
+  "finishS": 3360.0,
+  "endS": 3530.0,
+  "zMin": -1368.832,
+  "zSpan": 1628.0771,
+  "corridor": {
+    "x0": -90.0,
+    "x1": 90.0,
+    "dx": 1.0,
+    "nx": 181,
+    "s0": -15.0,
+    "s1": 3540.0,
+    "ds": 1.5,
+    "ns": 2371,
+    "byteOffset": 0,
+    "count": 429151
+  },
+  "valley": {
+    "x0": -600.0,
+    "x1": 600.0,
+    "dx": 12.0,
+    "nx": 101,
+    "s0": -36.0,
+    "s1": 3564.0,
+    "ds": 12.0,
+    "ns": 301,
+    "byteOffset": 858302,
+    "count": 30401
+  },
+  "micro20": {
+    "size": 256,
+    "step": 0.2,
+    "amp": 0.45,
+    "byteOffset": 919104,
+    "count": 65536
+  },
+  "sectors": [
+    {
+      "s0": 0,
+      "s1": 210,
+      "len": 210,
+      "m": 0.206,
+      "name": "GLACIER DES PÉLERINS · 2 629 M",
+      "runout": false
+    },
+    {
+      "s0": 210,
+      "s1": 560,
+      "len": 350,
+      "m": 0.556,
+      "name": "MUR DU PLAN DE L'AIGUILLE",
+      "runout": false
+    },
+    {
+      "s0": 560,
+      "s1": 810,
+      "len": 250,
+      "m": 0.495,
+      "name": "CASSURE DU PLAN · BARRE 1",
+      "runout": false
+    },
+    {
+      "s0": 810,
+      "s1": 1100,
+      "len": 290,
+      "m": 0.111,
+      "name": "COMBE SUSPENDUE · BANC 1",
+      "runout": false
+    },
+    {
+      "s0": 1100,
+      "s1": 1490,
+      "len": 390,
+      "m": 0.611,
+      "name": "GRANDE FACE DE LA PARA · BARRE 2",
+      "runout": false
+    },
+    {
+      "s0": 1490,
+      "s1": 1810,
+      "len": 320,
+      "m": 0.112,
+      "name": "ÉPAULE DE LA PARA · BANC 2",
+      "runout": false
+    },
+    {
+      "s0": 1810,
+      "s1": 2140,
+      "len": 330,
+      "m": 0.712,
+      "name": "COULOIR RAIDE DES PÉLERINS",
+      "runout": false
+    },
+    {
+      "s0": 2140,
+      "s1": 2400,
+      "len": 260,
+      "m": 0.537,
+      "name": "FALAISE DES PÉLERINS · BARRE 3",
+      "runout": false
+    },
+    {
+      "s0": 2400,
+      "s1": 2760,
+      "len": 360,
+      "m": 0.108,
+      "name": "CÔNE D'ATTERRISSAGE · BANC 3",
+      "runout": false
+    },
+    {
+      "s0": 2760,
+      "s1": 3160,
+      "len": 400,
+      "m": 0.513,
+      "name": "FORÊT DU MONT-BLANC",
+      "runout": false
+    },
+    {
+      "s0": 3160,
+      "s1": 3360,
+      "len": 200,
+      "m": 0.146,
+      "name": "VALLÉE DE CHAMONIX · ARRIVÉE",
+      "runout": false
+    },
+    {
+      "s0": 3360,
+      "s1": 3530,
+      "len": 170,
+      "m": 0.081,
+      "name": "AIRE D'ARRIVÉE · LES PÉLERINS (1 107 M)",
+      "runout": true
+    }
+  ],
+  "cliffs": [
+    {
+      "sc0": 790.0,
+      "side": 1,
+      "D": 24.0,
+      "L": 90.0,
+      "xlo": 12.0,
+      "xhi": 92.0,
+      "name": "CASSURE DU PLAN"
+    },
+    {
+      "sc0": 1470.0,
+      "side": -1,
+      "D": 30.0,
+      "L": 105.0,
+      "xlo": -92.0,
+      "xhi": -12.0,
+      "name": "BARRE DE LA PARA"
+    },
+    {
+      "sc0": 2380.0,
+      "side": 1,
+      "D": 35.0,
+      "L": 115.0,
+      "xlo": 12.0,
+      "xhi": 92.0,
+      "name": "FALAISE DES PÉLERINS"
+    }
+  ],
+  "forestZones": [
+    {
+      "s0": 1620,
+      "s1": 1890,
+      "xlo": -76,
+      "xhi": -30,
+      "paths": 1
+    },
+    {
+      "s0": 1650,
+      "s1": 1890,
+      "xlo": 30,
+      "xhi": 76,
+      "paths": 1
+    },
+    {
+      "s0": 2520,
+      "s1": 3280,
+      "xlo": -80,
+      "xhi": -24,
+      "paths": 2
+    },
+    {
+      "s0": 2520,
+      "s1": 3280,
+      "xlo": 24,
+      "xhi": 80,
+      "paths": 2
+    }
+  ]
+}

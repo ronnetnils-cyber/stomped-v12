@@ -340,16 +340,17 @@ export function createRider({ scene, shadow, assets }) {
         .replace('#include <begin_vertex>', `#include <begin_vertex>
 {
   vec3 pm = position;
-  float legs = smoothstep(0.14, 0.30, pm.y) * (1.0 - smoothstep(0.72, 0.86, pm.y));
-  float body = smoothstep(0.80, 0.88, pm.y) * (1.0 - smoothstep(1.22, 1.32, pm.y));
-  float hem  = smoothstep(0.80, 0.85, pm.y) * (1.0 - smoothstep(0.92, 1.04, pm.y));
-  float fabric = legs * 0.8 + body + smoothstep(0.2, 0.45, abs(pm.x)) * (1.0 - smoothstep(0.46, 0.52, abs(pm.x)));
-  float spd = 9.0 + uClothWind * 0.65;
-  float wave = sin(pm.y * 23.0 - uClothTime * spd + pm.x * 15.0) * 0.62 + cos(pm.z * 27.0 + uClothTime * spd * 1.27 - pm.y * 12.0) * 0.38;
-  float amp = clamp(uClothWind * 0.00072, 0.0, 0.019) * fabric;
-  transformed += normalize(normal) * (wave * amp + hem * abs(uClothImpact) * 0.022);
-  transformed.y -= uClothImpact * (0.017 * body + 0.012 * legs);
-  transformed.z -= amp * 0.5 + hem * clamp(uClothWind * 0.0008, 0.0, 0.022);
+  float legs = smoothstep(0.08, 0.28, pm.y) * (1.0 - smoothstep(0.72, 0.88, pm.y));
+  float body = smoothstep(0.72, 0.84, pm.y) * (1.0 - smoothstep(1.22, 1.32, pm.y));
+  float hem  = smoothstep(0.72, 0.78, pm.y) * (1.0 - smoothstep(0.90, 1.05, pm.y));
+  float sleeves = smoothstep(0.16, 0.42, abs(pm.x)) * (1.0 - smoothstep(0.47, 0.54, abs(pm.x)));
+  float fabric = legs * 1.25 + body * 1.05 + hem * 1.10 + sleeves * 1.35;
+  float spd = 11.0 + uClothWind * 0.85;
+  float wave = sin(pm.y * 19.0 - uClothTime * spd + pm.x * 13.0) * 0.58 + cos(pm.z * 22.0 + uClothTime * spd * 1.25 - pm.y * 11.0) * 0.42;
+  float amp = clamp(0.007 + uClothWind * 0.0016, 0.007, 0.048) * fabric;
+  transformed += normalize(normal) * (wave * amp + (hem + legs * 0.6) * abs(uClothImpact) * 0.045);
+  transformed.y -= uClothImpact * (0.030 * body + 0.024 * legs);
+  transformed.z -= amp * 0.72 + (hem + legs * 0.5) * clamp(uClothWind * 0.0017, 0.0, 0.048);
 }`);
       // V10 : le tissu ne traverse plus les skis (position groupée, grabs) : tout point à l'intérieur d'une capsule de ski est ramené à sa surface
       sh.vertexShader = sh.vertexShader.replace('#include <skinning_vertex>', `#include <skinning_vertex>
@@ -778,7 +779,7 @@ if (uSkR > 0.0) {
 
     if (rig.loaded) {
       const B = rig.bones;
-      for (const n of ['Spine', 'Spine1', 'Spine2', 'Neck', 'Head', 'LeftShoulder', 'RightShoulder']) B[n].quaternion.copy(rig.restQ[n]);
+      for (const n of ['Spine', 'Spine1', 'Spine2', 'Chest', 'Neck', 'Head', 'LeftShoulder', 'RightShoulder']) if (B[n]) B[n].quaternion.copy(rig.restQ[n]);
       rig.fbx.updateMatrixWorld(true);
       invModel.copy(rig.fbx.matrixWorld).invert();
 
@@ -789,11 +790,22 @@ if (uSkR > 0.0) {
       B.Hips.position.copy(vPos).applyMatrix4(conv);
 
       const turn = (name, x, y, z, base) => {
+        if (!B[name]) return;
         eul.set(x, y, z, 'YXZ'); qTmp.setFromEuler(eul);
         if (base) B[name].quaternion.copy(rig.restQ[name]).multiply(qTmp); else B[name].quaternion.multiply(qTmp);
       };
       turn('Hips', p.spP * 0.22, p.spT * 0.18, p.spR * 0.25, true);
-      for (const [n, w] of [['Spine', 0.30], ['Spine1', 0.35], ['Spine2', 0.35]]) turn(n, p.spP * w * 0.88, p.spT * w * 0.88, p.spR * w * 0.85);
+      for (const [n, w] of [['Spine', 0.24], ['Spine1', 0.26], ['Spine2', 0.26], ['Chest', 0.24]]) turn(n, p.spP * w * 0.88, p.spT * w * 0.88, p.spR * w * 0.85);
+      // V13 · Spring bones tissu léger (ourlet veste, capuche, bas de pantalon baggy) animés par vent, virage et impact
+      const wK = clam(clothUni.uClothWind.value / 24, 0, 1.3), imp = clothUni.uClothImpact.value, ct = clothUni.uClothTime.value;
+      const flutter = Math.sin(ct * (11 + wK * 6)) * 0.18 * (0.3 + wK) + imp * 0.42;
+      turn('HemBack',  0.22 * wK + flutter, 0, -R.carve * 0.28, true);
+      turn('HemFront', -0.14 * wK - flutter * 0.6, 0, -R.carve * 0.22, true);
+      turn('HemLeft',  0.10 * wK, 0,  0.22 * wK + flutter * 0.8 - R.carve * 0.30, true);
+      turn('HemRight', 0.10 * wK, 0, -0.22 * wK - flutter * 0.8 - R.carve * 0.30, true);
+      turn('HoodJiggle', 0.28 * wK + Math.sin(ct * 9.5) * 0.12 * wK + imp * 0.35, 0, -R.carve * 0.25, true);
+      turn('PantCuffL', 0.16 * wK + Math.sin(ct * 12.2) * 0.14 * wK + imp * 0.28, 0, -R.carve * 0.22, true);
+      turn('PantCuffR', 0.16 * wK + Math.cos(ct * 12.2) * 0.14 * wK + imp * 0.28, 0, -R.carve * 0.22, true);
       turn('LeftShoulder', p.shL * 0.45, 0, p.shL * 0.55);
       turn('RightShoulder', p.shR * 0.45, 0, -p.shR * 0.55);
       turn('Neck', p.hdP * 0.46, p.hdY * 0.46, p.hdR * 0.46);

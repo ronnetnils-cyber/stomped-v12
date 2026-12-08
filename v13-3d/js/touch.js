@@ -66,9 +66,9 @@ export function createTouchControls({ IN, ARROW_LOG, onSyncArrows, isPlaying, on
       border:2px solid rgba(255,255,255,.26);box-shadow:0 8px 28px rgba(0,0,0,.45),inset 0 0 18px rgba(56,189,248,.12)}
     .twheel-ring{position:absolute;inset:12px;border-radius:50%;border:1px dashed rgba(255,255,255,.16);pointer-events:none}
     .twheel-cross{position:absolute;inset:0;pointer-events:none}
-    .twheel-cross::before,.twheel-cross::after{content:'';position:absolute;background:rgba(255,255,255,.12);left:50%;top:50%;transform:translate(-50%,-50%)}
-    .twheel-cross::before{width:68%;height:1px}
-    .twheel-cross::after{width:1px;height:68%}
+    .twheel-cross::before,.twheel-cross::after{content:'';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
+    .twheel-cross::before{width:68%;height:1px;background:rgba(255,255,255,.10)}
+    .twheel-cross::after{width:2px;height:82%;background:rgba(255,255,255,.32);border-radius:2px}
     .tpuck{width:54px;height:54px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffffff,#9fc5ee 65%,#38bdf8 100%);
       border:2px solid rgba(255,255,255,.85);box-shadow:0 4px 16px rgba(0,0,0,.55);pointer-events:none;will-change:transform}
 
@@ -147,9 +147,24 @@ export function createTouchControls({ IN, ARROW_LOG, onSyncArrows, isPlaying, on
   let onCloseCb = null;
 
   // --- État temps réel des contrôles ---
-  const stickState = { ptrId: null, nx: 0, ny: 0, prevArrows: { l: false, r: false, u: false, d: false } };
+  const stickState = { ptrId: null, nx: 0, ny: 0, prevArrows: { l: false, r: false, u: false, d: false }, pendDir: null, pendT: 0, pendTimer: null };
   let popPtrId = null;
   const activeGrabs = new Map(); // pointerId -> grabId
+
+  function commitAirArrows(cur) {
+    const now = performance.now();
+    for (const k of ['l', 'r', 'u', 'd']) {
+      if (cur[k] && !stickState.prevArrows[k]) {
+        ARROW_LOG[k].down = now;
+        ARROW_LOG[k].up = 0;
+        if (onEdgeTap) onEdgeTap(k);
+      } else if (!cur[k] && stickState.prevArrows[k]) {
+        ARROW_LOG[k].up = now;
+      }
+      stickState.prevArrows[k] = cur[k];
+    }
+    if (onSyncArrows) onSyncArrows(cur);
+  }
 
   function applyLayout() {
     const w = window.innerWidth, h = window.innerHeight;
@@ -175,6 +190,8 @@ export function createTouchControls({ IN, ARROW_LOG, onSyncArrows, isPlaying, on
     stickState.ptrId = null;
     stickState.nx = 0;
     stickState.ny = 0;
+    if (stickState.pendTimer) { clearTimeout(stickState.pendTimer); stickState.pendTimer = null; }
+    stickState.pendDir = null;
     puckEl.style.transform = 'translate(0px,0px)';
     const now = performance.now();
     for (const k of ['l', 'r', 'u', 'd']) {
@@ -205,31 +222,42 @@ export function createTouchControls({ IN, ARROW_LOG, onSyncArrows, isPlaying, on
 
     let nx = dx / maxR, ny = dy / maxR;
     const mag = Math.hypot(nx, ny);
-    if (mag < 0.18) { nx = 0; ny = 0; }
+    if (mag < 0.16) { nx = 0; ny = 0; }
     stickState.nx = nx;
     stickState.ny = ny;
-    IN.touchSteer = nx;
-    IN.touchPitch = ny;
 
-    // Mapping flèches (avec diagonales exactes : ex bas + gauche = d + l)
+    // AU SOL : roue divisée gauche/droite (trait vertical) — descendre un peu en tournant ne freine PAS les skis !
+    // Frein uniquement si pouce franchement tout en bas au centre ; Tuck tout en haut (avec léger virage doux).
+    const isTopTuck = ny < -0.68 && Math.abs(nx) < 0.55;
+    const isBotBrake = ny > 0.74 && Math.abs(nx) < 0.34;
+    IN.touchSteer = isTopTuck ? nx * 0.45 : nx;
+    IN.touchPitch = isTopTuck ? -1 : isBotBrake ? 1 : 0;
+
+    // EN L'AIR : valide la direction finale (délai anti-faux-départ 55 ms pour ne pas lancer Front si on frôle le haut avant d'envoyer en bas)
     const cur = {
-      l: nx < -0.35,
-      r: nx > 0.35,
-      u: ny < -0.35,
-      d: ny > 0.35,
+      l: mag >= 0.44 && nx < -0.38,
+      r: mag >= 0.44 && nx > 0.38,
+      u: mag >= 0.44 && ny < -0.38,
+      d: mag >= 0.44 && ny > 0.38,
     };
-    const now = performance.now();
-    for (const k of ['l', 'r', 'u', 'd']) {
-      if (cur[k] && !stickState.prevArrows[k]) {
-        ARROW_LOG[k].down = now;
-        ARROW_LOG[k].up = 0;
-        if (onEdgeTap) onEdgeTap(k);
-      } else if (!cur[k] && stickState.prevArrows[k]) {
-        ARROW_LOG[k].up = now;
-      }
-      stickState.prevArrows[k] = cur[k];
+    const anyCur = cur.l || cur.r || cur.u || cur.d;
+    const anyPrev = stickState.prevArrows.l || stickState.prevArrows.r || stickState.prevArrows.u || stickState.prevArrows.d;
+    if (!anyCur) {
+      if (stickState.pendTimer) { clearTimeout(stickState.pendTimer); stickState.pendTimer = null; stickState.pendDir = null; }
+      if (anyPrev) commitAirArrows(cur);
+    } else if (!anyPrev) {
+      stickState.pendDir = cur;
+      if (stickState.pendTimer) clearTimeout(stickState.pendTimer);
+      stickState.pendTimer = setTimeout(() => {
+        stickState.pendTimer = null;
+        if (stickState.pendDir && stickState.ptrId !== null) {
+          commitAirArrows(stickState.pendDir);
+          stickState.pendDir = null;
+        }
+      }, 55);
+    } else {
+      commitAirArrows(cur);
     }
-    if (onSyncArrows) onSyncArrows(cur);
   }
 
   // --- Événements de jeu & édition ---
@@ -283,16 +311,16 @@ export function createTouchControls({ IN, ARROW_LOG, onSyncArrows, isPlaying, on
         return;
       }
       if (id === 'stick' && stickState.ptrId === e.pointerId) {
+        if (stickState.pendTimer) {
+          clearTimeout(stickState.pendTimer);
+          stickState.pendTimer = null;
+          if (stickState.pendDir) { commitAirArrows(stickState.pendDir); stickState.pendDir = null; }
+        }
         stickState.ptrId = null;
         stickState.nx = 0; stickState.ny = 0;
         IN.touchSteer = 0; IN.touchPitch = 0;
         puckEl.style.transform = 'translate(0px,0px)';
-        const now = performance.now();
-        for (const k of ['l', 'r', 'u', 'd']) {
-          if (stickState.prevArrows[k]) ARROW_LOG[k].up = now;
-          stickState.prevArrows[k] = false;
-        }
-        if (onSyncArrows) onSyncArrows(stickState.prevArrows);
+        commitAirArrows({ l: false, r: false, u: false, d: false });
       } else if (id === 'pop' && popPtrId === e.pointerId) {
         popPtrId = null;
         IN.touchJumpHeld = false;
